@@ -1,181 +1,216 @@
 <div align="center">
 
-<img src="docs/banner.svg" alt="OsintHunter" width="100%">
+<img src="docs/banner.svg" alt="OsintFsocietyHunter" width="100%">
 
 **🇬🇧 English** · [🇪🇸 Español](README.es.md) · [🇯🇵 日本語](README.ja.md)
 
 <br>
 
-[![Release](https://img.shields.io/github/v/release/letox4/OsintHunter?style=for-the-badge&color=ff7a1a&labelColor=0d0a07&logo=github)](https://github.com/letox4/OsintHunter/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/letox4/OsintHunter/total?style=for-the-badge&color=ff7a1a&labelColor=0d0a07&logo=windows)](https://github.com/letox4/OsintHunter/releases)
-[![Python](https://img.shields.io/badge/Python-3.11+-ff7a1a?style=for-the-badge&labelColor=0d0a07&logo=python&logoColor=ffb066)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-backend-ff7a1a?style=for-the-badge&labelColor=0d0a07&logo=fastapi&logoColor=ffb066)](https://fastapi.tiangolo.com/)
-[![License](https://img.shields.io/badge/license-MIT-ff7a1a?style=for-the-badge&labelColor=0d0a07)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.11+-FF8A00?style=for-the-badge&labelColor=080D16&logo=python&logoColor=FFA733)](https://www.python.org/)
+[![Repo](https://img.shields.io/badge/GitHub-murdok1982%2FOsintFsocietyHunter-FF8A00?style=for-the-badge&labelColor=080D16&logo=github)](https://github.com/murdok1982/OsintFsocietyHunter)
+[![FastAPI](https://img.shields.io/badge/FastAPI-backend-00A8FF?style=for-the-badge&labelColor=080D16&logo=fastapi&logoColor=4FC3FF)](https://fastapi.tiangolo.com/)
+[![SQLite](https://img.shields.io/badge/SQLite-WAL%20%2B%20FTS5-20C997?style=for-the-badge&labelColor=080D16&logo=sqlite)](https://sqlite.org/)
+[![No keys](https://img.shields.io/badge/works_without_API_keys-yes-FFC857?style=for-the-badge&labelColor=080D16)](#optional-api-keys)
+[![Local](https://img.shields.io/badge/100%25-local-FF8A00?style=for-the-badge&labelColor=080D16)](#privacy)
 
-[![Modules](https://img.shields.io/badge/modules-49-ffb066?style=flat-square&labelColor=1c1209)](#-modules)
-[![Sites](https://img.shields.io/badge/username_sites-400+-ffb066?style=flat-square&labelColor=1c1209)](#-modules)
-[![No keys](https://img.shields.io/badge/works_without_API_keys-yes-ffb066?style=flat-square&labelColor=1c1209)](#-optional-api-keys)
-[![Languages](https://img.shields.io/badge/UI-EN%20%7C%20ES-ffb066?style=flat-square&labelColor=1c1209)](#)
-[![Local](https://img.shields.io/badge/100%25-local-ffb066?style=flat-square&labelColor=1c1209)](#-privacy)
+### ${\color{#FF8A00}\textsf{DISCOVER · CORRELATE · VERIFY · UNDERSTAND}}$
 
-### ${\color{#ff7a1a}\textsf{Find.\ Connect.\ Confirm.}}$
+**Advanced Intelligence Platform** — a local, modular OSINT workstation that turns scattered public data<br>
+into structured, verifiable, explainable intelligence. No mandatory paid APIs. No telemetry.
 
-**Desktop OSINT platform** that starts from a username, email, phone, name, domain, IP or Chilean RUT<br>
-and builds an **investigation graph** with confidence scoring, a map, a timeline and a report.
-
-[**⬇️ Download .exe**](https://github.com/letox4/OsintHunter/releases/latest) ·
-[**🚀 Quick start**](#-quick-start) ·
-[**🧩 Modules**](#-modules) ·
-[**📸 Screenshots**](#-screenshots)
+[**🚀 Quick start**](#quick-start) · [**🧩 Modules**](SOURCE_CATALOG.md) · [**🏗️ Architecture**](ARCHITECTURE.md) · [**🔒 Security**](SECURITY.md)
 
 </div>
 
 ---
 
-<div align="center">
-<img src="docs/screenshots/en/graph.png" alt="Investigation graph" width="100%">
-<sub><i>Graph of a demo case. Every screenshot uses a <b>fictional</b> person and <code>.example</code> domains.</i></sub>
-</div>
+## ✨ What it does
 
-## ✨ What makes it different
-
-${\color{#ff7a1a}\textsf{From\ a\ single\ clue\ to\ a\ full\ profile,\ with\ evidence\ for\ every\ link.}}$
-
-| | |
+| Capability | What you get |
 |---|---|
-| 🕸️ **Live graph** | Every finding is a node and relationships draw themselves. Group into bubbles by type, platform or **alias family**. |
-| 🎯 **Confidence scoring** | Every account gets a 0-100 score from name, photo, location and cross-links. Tells the real person apart from **namesakes**. |
-| 🧬 **Alias families** | Detects that `nyxaluna`, `nyxa.lun4` and `xnyxax` share a root (leet, repeated letters, prefixes) and tries the missing variants. |
-| 🔁 **Smart retries** | When Instagram, TikTok or a WAF rate-limits you, it retries with pauses and leaves a checklist to verify by hand. |
-| 🇨🇱 **Chilean sources** | RUT, license plates, NIC Chile, InfoProbidad, companies by RUT and university theses. |
-| 🗺️ **Map & timeline** | Geocodes locations and orders account creations, commits, breaches and archives chronologically. |
-| 📄 **Report** | Exports the case to HTML/PDF, ready to hand over. |
-| 🤖 **Optional AI** | Case summary and analysis with local Ollama or any OpenAI-compatible provider. |
-| ⌨️ **Fast workflow** | `Ctrl+K` command palette, `?` shortcuts, live progress bar with scan cancellation, and **Undo** on deletions. |
-| 🔒 **Fully local & hardened** | A single `.exe` with a SQLite database next to it. API keys are encrypted (Windows Credential Manager / DPAPI), with DNS-rebinding & CSRF protection. |
-
-## 🆕 What's new in v1.1
-
-- **Security & privacy:** `Host` header validation against DNS rebinding, per-session CSRF token, `ai_base_url` validation, and encrypted API key storage via Windows Credential Manager (`keyring`) / DPAPI with automatic migration.
-- **Scan control:** Real-time progress bar with ETA and a **Cancel** button that preserves partial findings.
-- **UX & navigation:** `Ctrl+K` command palette, `?` keyboard shortcuts modal, stackable toasts with 5-second **Undo** for entity deletions, collapsible detail sections with a visual confidence meter, onboarding welcome screen, and helpful empty states.
-- **Performance & reliability:** Versioned SQLite migrations, batched writes, targeted queries during pivoting, and strict `/api/import` validation.
+| **Investigation workspace** | Cases, entities, edges, notes and a live relationship graph with confidence scoring and alias families. |
+| **OSINT collection** | Username, email, phone, person, domain, IP, URL, document, image, crypto, Chilean public records and threat intelligence adapters. |
+| **Evidence chain of custody** | Append-only evidence records with UUID, SHA-256, source, method, dates, transformations, verification state and confidence. |
+| **Correlation engine** | Explainable candidate relations, alias similarity, shared infrastructure, communities, centrality, anomalies, hypotheses and contradictions. Never auto-confirms an identity. |
+| **GEOINT** | GeoJSON layers with explicit precision and provenance. IP geolocation is never presented as a person's exact location. |
+| **Temporal intelligence** | Separate `event_date`, `published_at` and `collected_at`; timeline filters and CSV/JSON export. |
+| **Local AI (optional)** | Ten specialist agents over Ollama / OpenAI-compatible endpoints, RAG grounded in evidence, strict output schema and prompt-injection defenses. |
+| **Professional reporting** | PDF, HTML, Markdown, JSON and CSV with methodology, evidence, correlations, timeline, confidence, limitations and hypotheses. |
+| **Resilience** | Persistent jobs across restarts, cancellation with partial findings, TTL cache, retries with jitter and per-source circuit breakers. |
+| **Security** | SSRF policy with DNS revalidation, upload validation, CSP, CSRF, local-only bind and encrypted API keys. |
 
 ## 📸 Screenshots
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/en/confidence.png" alt="Confidence"><br><b>🎯 Confidence</b> · why an account is (or isn't) the person</td>
-    <td width="50%"><img src="docs/screenshots/en/alias.png" alt="Alias families"><br><b>🧬 Alias families</b> · shared root and tested variants</td>
+    <td width="50%"><img src="docs/screenshots/v2/dashboard.png" alt="Intelligence dashboard"><br><b>◈ Dashboard</b> · real counters, engines and recent activity</td>
+    <td width="50%"><img src="docs/screenshots/v2/intelligence.png" alt="Correlation"><br><b>✦ Correlation</b> · explainable relations, communities and hypotheses</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/en/bubbles.png" alt="Bubbles"><br><b>🫧 Bubbles</b> · the graph grouped by alias family</td>
-    <td><img src="docs/screenshots/en/map.png" alt="Map"><br><b>🗺️ Map</b> · geocoded locations</td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/en/timeline.png" alt="Timeline"><br><b>🕒 Timeline</b> · the digital history in order</td>
-    <td><img src="docs/screenshots/en/list.png" alt="List"><br><b>📋 List</b> · every entity, with filters</td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/en/report.png" alt="Report"><br><b>📄 Report</b> · exportable to HTML/PDF</td>
-    <td><img src="docs/screenshots/en/spanish.png" alt="Spanish UI"><br><b>🌐 Bilingual</b> · one click switches the UI to Spanish</td>
+    <td><img src="docs/screenshots/v2/evidence.png" alt="Evidence workbench"><br><b>▣ Evidence</b> · SHA-256, provenance and integrity verification</td>
+    <td><img src="docs/screenshots/v2/sources.png" alt="Source manager"><br><b>▦ Sources</b> · adapter catalog and circuit-breaker state</td>
   </tr>
 </table>
+
+> Screenshots use a synthetic demo case with fictional data. They are not a substitute for the functional interface.
 
 ## 🚀 Quick start
 
 ### Option 1 · Executable (Windows)
 
-1. Download **`OsintHunter.exe`** from [Releases](https://github.com/letox4/OsintHunter/releases/latest).
-2. Put it in any folder and run it. Your browser opens at `http://127.0.0.1:8787`.
-3. Click **English** in the top bar, create a case, type a username / email / phone / name and hit **Investigate**.
+1. Build with `build_exe.bat` or download a release artifact.
+2. Run `OsintFsocietyHunter.exe`.
+3. The browser opens at `http://127.0.0.1:8787`. Create a case and investigate.
 
-> [!NOTE]
-> Data is stored in a `data` folder next to the `.exe`. Windows SmartScreen may warn you because the executable isn't signed: *More info → Run anyway*.
+Data lives in `data/` next to the executable. If that folder is not writable, the app uses
+`%LOCALAPPDATA%\OsintFsocietyHunter\data`.
 
 ### Option 2 · From source
 
 ```bash
-git clone https://github.com/letox4/OsintHunter.git
-cd OsintHunter
-start.bat            # creates the venv, installs dependencies and starts
+git clone https://github.com/murdok1982/OsintFsocietyHunter.git
+cd OsintFsocietyHunter
 ```
 
-On Linux / macOS:
+Windows:
+
+```bat
+start.bat
+```
+
+Linux / macOS:
 
 ```bash
+./start.sh
+# or manually
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python -m app
 ```
 
-### Build your own .exe
+### Build your own executable
 
 ```bash
-build_exe.bat        # output goes to dist\OsintHunter.exe
+# Windows
+build_exe.bat
+
+# Linux
+bash scripts/build_linux.sh
+
+# macOS
+bash scripts/build_macos.sh
 ```
+
+Output: `dist/OsintFsocietyHunter` (or `.exe` on Windows). Optional external tools
+(ExifTool, Tesseract, Amass, Subfinder, Ollama) are **not bundled**; install them separately
+if you want their extra capabilities. The app works without them.
+
+## 🆕 What's new in 2.0
+
+- **Rebrand:** OsintFsocietyHunter — Advanced Intelligence Platform, new visual system, logo and navigation rail.
+- **Persistent jobs:** jobs and SSE events survive restarts; interrupted jobs can be resumed when their payload is still valid.
+- **Adapter contract:** every source exposes category, capabilities, configuration, rate limits, state, breaker and last run.
+- **Evidence ledger:** append-only SQLite evidence with FTS5, SHA-256, deduplication, versioning and integrity verification.
+- **Correlation engine:** alias resolution, shared infrastructure, communities, PageRank centrality, anomalies, hypotheses and contradictions.
+- **GEOINT + temporal APIs:** GeoJSON with precision/provenance and timelines that keep event/publication/collection dates separate.
+- **Local AI:** ten agents, RAG over evidence, structured facts/inferences/hypotheses/unknowns and prompt-injection neutralization.
+- **Report server:** PDF/HTML/Markdown/JSON/CSV generation with mandatory methodology and limitations.
+- **Security:** SSRF with redirect revalidation, magic-byte validation, ZIP-bomb checks, CSP, request IDs and per-route rate limiting.
+
+## 🛠️ Corrections & hardening in 2.0
+
+These are fixes to concrete problems found in the baseline audit, not only new features:
+
+| Baseline problem | Correction |
+|---|---|
+| Jobs lived only in memory; a restart lost progress and events | Persistent `jobs` + `job_events`, startup recovery, SSE replay and validated resume |
+| Findings were mutable attributes with no chain of custody | Append-only evidence with canonical snapshot, SHA-256, dedup key, version and tamper detection |
+| URL fetch used the raw HTTP client | SSRF policy validates scheme, credentials, port, host and every resolved IP; redirects are revalidated |
+| Uploads were only size-checked | Magic-byte validation, executable rejection, ZIP-bomb ratio and entry limits |
+| Dates were mixed in the timeline | Explicit `event_date` / `published_at` / `collected_at` separation |
+| IP geolocation could look like a person's exact position | GEOINT marks IP coordinates as approximate and adds a disclaimer |
+| Graph had no communities, centrality or hypotheses | Explainable correlation engine with candidate status and contradictions |
+| AI had no RAG or prompt-injection defenses | Untrusted-content delimiters, instruction neutralization, citation validation and strict schema |
+| Reports were browser-only HTML | Server-side HTML/PDF/Markdown/JSON/CSV with escaping and mandatory sections |
+| Sources had no uniform state | Adapter contract, catalog endpoint, circuit breakers and last-run visibility |
+| UI was a single investigation view with a brown palette | Rebranded rail + dashboard + workbenches + responsive states, preserving graph/map/timeline |
+
+## 🖼️ Design references and screenshots
+
+The rebrand was based on the visual references in [`docs/design-reference/`](docs/design-reference/).
+They are inspiration only; the product uses real interactive Cytoscape/Leaflet components.
+
+All screenshots in `docs/screenshots/v2/` were captured from a **synthetic demo case** with fictional
+names, `.example` domains and documentation IP ranges. No real investigation data is included.
 
 ## 🧩 Modules
 
-<details open>
-<summary><b>49 modules</b> organized by data type</summary>
+49 adapters are grouped in [SOURCE_CATALOG.md](SOURCE_CATALOG.md). Highlights:
 
-<br>
-
-| Input | Modules |
+| Input | Sources |
 |---|---|
-| 👤 **Username** | Detailed profiles (Instagram, TikTok, GitHub, Reddit…), sweep across **400+ sites** (Sherlock database), alias variants and families, blocked-check retries, deep GitHub, Wayback-archived profiles, forum mentions, profile-page reader |
-| 📧 **Email** | MX validation, Gravatar, breaches (XposedOrNot, HIBP), accounts registered on apps, Hunter.io |
-| 📱 **Phone** | Carrier, country and line type, Numverify |
-| 🧑 **Person** | Web search (DuckDuckGo, Bing, Serper, Brave), dorks, Wikidata, academic publications |
-| 🌐 **Domain / URL** | DNS, RDAP/WHOIS, subdomains (crt.sh), website analysis, Wayback, VirusTotal, URLScan, URLhaus |
-| 🖥️ **IP** | Geolocation, Shodan InternetDB, reverse DNS, Shodan, AbuseIPDB, GreyNoise |
-| 🇨🇱 **Chile** | RUT, license plates, NIC Chile, InfoProbidad / lobby, companies by RUT, theses |
-| 📎 **Other** | Document and image metadata (EXIF/GPS), hashes, MalwareBazaar, crypto wallets, Discord invites, Flickr geo |
-
-</details>
+| **Username** | Detailed profiles, 400+ site sweep, alias variants/families, blocked-check retries, deep GitHub, Wayback profiles, forum mentions, profile reader |
+| **Email** | MX/SPF/DMARC, Gravatar, XposedOrNot, HIBP (optional), service registration checks, Hunter.io (optional) |
+| **Phone** | Carrier, country, line type, Numverify (optional) |
+| **Person** | DuckDuckGo/Bing/Serper/Brave, dorks, Wikidata, academic publications |
+| **Domain / URL** | DNS, RDAP/WHOIS, crt.sh subdomains, website analysis, Wayback, VirusTotal/URLScan/abuse.ch (optional) |
+| **IP** | Geolocation, Shodan InternetDB, reverse DNS, Shodan/AbuseIPDB/GreyNoise (optional) |
+| **Documents** | Wayback/Common Crawl discovery, PDF/Office metadata, authors, RUTs, hashes |
+| **Threat** | URLhaus, ThreatFox, MalwareBazaar, IOC normalization |
+| **Chile** | RUT, license plates, NIC Chile, InfoProbidad, companies, theses |
 
 ## 🔑 Optional API keys
 
-OsintHunter **works without any key**. Add some in *Settings* to unlock more sources:
+The platform works without any key. Keys only unlock additional sources and are stored in the OS
+credential store (keyring) or DPAPI on Windows, with a documented fallback. Configure them in
+**Settings**. Sources without a required key are skipped with an actionable message instead of
+aborting the investigation.
 
-<details>
-<summary>See the 13 integrations</summary>
+## 🧪 Quality & tests
 
-<br>
+```bash
+pip install -r requirements-dev.txt
+python -m compileall app
+pytest -q
+pip-audit -r requirements.txt
+```
 
-| Service | What for |
-|---|---|
-| Serper.dev / Brave Search | More reliable web search (Google) |
-| GitHub token | Raises the limit from 60 to 5000 requests/h |
-| Have I Been Pwned | Breaches for an email |
-| Hunter.io | Email verification |
-| Numverify | Phone data |
-| Shodan · AbuseIPDB · GreyNoise | IP reputation |
-| VirusTotal · URLScan · abuse.ch | Domain and URL reputation |
-| AI provider | AI analysis (not needed with local Ollama) |
-
-</details>
+The suite covers startup, migrations, CSRF, jobs/resume, resilience, evidence integrity, correlation,
+GEOINT, timeline provenance, AI hardening, report formats, SSRF, uploads, responsive frontend contract
+and a 5,000-node / 10,000-edge correlation performance budget.
 
 ## 🔒 Privacy
 
-- Everything runs on **your machine** (`127.0.0.1`): no middle servers, no telemetry.
-- Cases and settings are stored in `data/` (excluded from the repository), and API keys are stored encrypted in Windows Credential Manager / DPAPI.
+- Everything runs on `127.0.0.1`; no middle servers, no telemetry.
+- Cases, evidence and settings stay on your machine.
+- Map tiles are loaded from OpenStreetMap only when you open the map (documented in [PRIVACY.md](PRIVACY.md)).
+- AI is optional and points to the endpoint you configure (local Ollama by default).
 
 ## ⚖️ Responsible use
 
 > [!WARNING]
-> OsintHunter only queries **public sources**. It is meant for legitimate investigation: cybersecurity, journalism, identity verification, missing-person searches or auditing your own digital footprint.
-> **Do not use it to harass, stalk or violate anyone's privacy.** Follow the data-protection laws of your country and each service's terms. The author is not responsible for misuse.
+> OsintFsocietyHunter queries **public sources only**. Use it for legitimate investigation:
+> cybersecurity, journalism, identity verification, missing-person searches or auditing your own
+> digital footprint. Do not use it to harass, stalk, dox or violate anyone's privacy. Follow local
+> data-protection laws and each provider's terms. The authors are not responsible for misuse.
 
----
+## 📚 Documentation
+
+[INSTALLATION](INSTALLATION.md) · [ARCHITECTURE](ARCHITECTURE.md) · [SECURITY](SECURITY.md) ·
+[USER_GUIDE](USER_GUIDE.md) · [DEVELOPER_GUIDE](DEVELOPER_GUIDE.md) · [SOURCE_CATALOG](SOURCE_CATALOG.md) ·
+[TROUBLESHOOTING](TROUBLESHOOTING.md) · [PRIVACY](PRIVACY.md) · [CONTRIBUTING](CONTRIBUTING.md) · [CHANGELOG](CHANGELOG.md)
+
+## Attribution
+
+OsintFsocietyHunter is an independent rebrand and architectural evolution of the open-source
+[letox4/OsintHunter](https://github.com/letox4/OsintHunter) project (MIT). Original copyright and
+license are preserved in [LICENSE](LICENSE). The Fsociety name is used as a thematic identity; this
+project is not affiliated with any television production or third-party brand.
 
 <div align="center">
 
-### ${\color{#ff7a1a}\textsf{Made\ by\ letox4}}$
+**OSINTFSOCIETYHUNTER** · DISCOVER · CORRELATE · VERIFY · UNDERSTAND
 
-If it helps you, leave a ⭐. It really helps.
-
-<sub>MIT © 2026 letox4</sub>
+<sub>MIT © 2026 letox4 and OsintFsocietyHunter contributors</sub>
 
 </div>
