@@ -12,6 +12,8 @@ from urllib.parse import unquote, urlparse
 import httpx
 
 from ..util import EMAIL_RE
+from ..security import assert_public_url
+from ..external_tools import exiftool_metadata
 from .chile import find_ruts
 from .base import Module, register
 
@@ -152,16 +154,30 @@ def meta_ole(data: bytes) -> dict:
 
 
 def extract(data: bytes, ext: str) -> dict:
+    result = {}
     try:
         if data[:5] == b"%PDF-":
-            return meta_pdf(data)
-        if data[:2] == b"PK":
-            return meta_ooxml(data)
-        if data[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
-            return meta_ole(data)
+            result = meta_pdf(data)
+        elif data[:2] == b"PK":
+            result = meta_ooxml(data)
+        elif data[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
+            result = meta_ole(data)
     except Exception:  # noqa: BLE001  documentos corruptos o raros: se ignoran
-        return {}
-    return {}
+        result = {}
+    try:
+        from ..config import settings
+        if settings.get("external_tools"):
+            extra = exiftool_metadata(data, f"document.{ext}")
+            for source_key, target_key in {
+                "Author": "author", "Creator": "creator_tool", "Producer": "producer",
+                "CreateDate": "created", "ModifyDate": "modified", "Title": "title",
+                "Company": "company", "LastModifiedBy": "last_modified_by",
+            }.items():
+                if extra.get(source_key) and not result.get(target_key):
+                    result[target_key] = str(extra[source_key])[:1000]
+    except Exception:  # noqa: BLE001
+        pass
+    return result
 
 
 COMPANY_RE = re.compile(r"\b(limitada|ltda|spa|s\.?a\.?|s\.?r\.?l\.?|inc|llc|ltd|gmbh|corp|eirl|consultores|"
@@ -221,6 +237,7 @@ class DocMetadata(Module):
             async with sem:
                 for url in doc["fetch"]:
                     try:
+                        await assert_public_url(url)
                         async with ctx.http.stream("GET", url, timeout=45) as r:
                             if r.status_code != 200:
                                 continue

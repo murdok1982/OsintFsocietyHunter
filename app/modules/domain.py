@@ -134,14 +134,14 @@ class Subdomains(Module):
     title = "Subdominios (certificados)"
     description = "Subdominios descubiertos en los registros públicos de certificados TLS."
     inputs = ("domain",)
-    sources = ("crt.sh", "CertSpotter")
+    sources = ("crt.sh", "CertSpotter", "subfinder/amass (opcional)")
     timeout = 90
 
     async def run(self, ctx):
         d = ctx.value
         names: set[str] = set()
         try:
-            r = await ctx.http.get("https://crt.sh/", params={"q": f"%.{d}", "output": "json"}, timeout=60)
+            r = await ctx.safe_get("https://crt.sh/", params={"q": f"%.{d}", "output": "json"}, timeout=60)
             if r.status_code == 200:
                 for row in r.json():
                     for n in (row.get("name_value") or "").split("\n"):
@@ -157,6 +157,15 @@ class Subdomains(Module):
                 for row in data:
                     for n in row.get("dns_names") or []:
                         names.add(n.lower().lstrip("*."))
+        if ctx.settings.get("external_tools"):
+            try:
+                from ..external_tools import amass_subdomains, subfinder_subdomains
+                extra = await asyncio.to_thread(subfinder_subdomains, d)
+                if not extra:
+                    extra = await asyncio.to_thread(amass_subdomains, d)
+                names.update(extra)
+            except Exception:  # noqa: BLE001 - herramienta opcional
+                pass
         subs = sorted(n for n in names if n.endswith("." + d) and n != d and " " not in n)
         if not subs:
             return
@@ -181,7 +190,7 @@ class Website(Module):
         r = None
         for scheme in ("https", "http"):
             try:
-                r = await ctx.http.get(f"{scheme}://{ctx.value}", timeout=20)
+                r = await ctx.safe_get(f"{scheme}://{ctx.value}", timeout=20)
                 break
             except httpx.HTTPError:
                 continue

@@ -12,6 +12,11 @@ from urllib.parse import urlparse
 
 log = logging.getLogger("osint")
 
+APP_NAME = "OsintFsocietyHunter"
+APP_TAGLINE = "ADVANCED INTELLIGENCE PLATFORM"
+APP_MOTTO = "DISCOVER · CORRELATE · VERIFY · UNDERSTAND"
+LEGACY_APP_NAME = "OsintHunter"
+
 if getattr(sys, "frozen", False):
     # ejecutable de PyInstaller: los ficheros empaquetados están en _MEIPASS y los datos junto al .exe
     BUNDLE = Path(sys._MEIPASS)
@@ -26,9 +31,11 @@ else:
 
 def _data_dir() -> Path:
     env_dir = os.environ.get("OSINT_DATA_DIR")
+    local = Path(os.environ.get("LOCALAPPDATA") or Path.home())
     candidates = [Path(env_dir)] if env_dir else [
         ROOT / "data",
-        Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "OsintHunter" / "data",
+        local / APP_NAME / "data",
+        local / LEGACY_APP_NAME / "data",
     ]
     for d in candidates:
         try:
@@ -45,7 +52,8 @@ def _data_dir() -> Path:
 DATA_DIR = _data_dir()
 
 SETTINGS_FILE = DATA_DIR / "settings.json"
-KEYRING_SERVICE = os.environ.get("OSINT_KEYRING_SERVICE", "OsintHunter")
+KEYRING_SERVICE = os.environ.get("OSINT_KEYRING_SERVICE", APP_NAME)
+LEGACY_KEYRING_SERVICE = LEGACY_APP_NAME
 
 # clave -> (nombre visible, dónde conseguirla)
 API_KEYS: dict[str, tuple[str, str]] = {
@@ -71,6 +79,8 @@ DEFAULT_SETTINGS = {
     "default_region": "",
     "sherlock_db": True,
     "include_nsfw": False,
+    "external_tools": False,
+    "ocr_images": False,
     "username_timeout": 15,
     "max_pivot_entities": 25,
     "lang": "es",
@@ -101,7 +111,7 @@ def _dpapi_encrypt(plaintext: str) -> str | None:
             ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(_DATA_BLOB),
         ]
         crypt32.CryptProtectData.restype = wintypes.BOOL
-        if not crypt32.CryptProtectData(ctypes.byref(blob_in), "OsintHunter", None, None, None, 0x01, ctypes.byref(blob_out)):
+        if not crypt32.CryptProtectData(ctypes.byref(blob_in), APP_NAME, None, None, None, 0x01, ctypes.byref(blob_out)):
             return None
         try:
             enc = ctypes.string_at(blob_out.pbData, blob_out.cbData)
@@ -179,11 +189,17 @@ class Settings:
             except (OSError, ValueError):
                 disk_data = {}
 
-        # 1. Cargar claves desde keyring si está disponible
+        # 1. Cargar claves desde keyring si está disponible (servicio nuevo + legado).
+        needs_migration_save = False
         if self._keyring:
             for k in API_KEYS:
                 try:
                     val = self._keyring.get_password(self.service, k)
+                    if not val and LEGACY_KEYRING_SERVICE != self.service:
+                        val = self._keyring.get_password(LEGACY_KEYRING_SERVICE, k)
+                        if val:
+                            needs_migration_save = True
+                            self._store_in_keyring(k, val)
                     if val:
                         self._keys[k] = val
                 except Exception:  # noqa: BLE001
@@ -191,7 +207,6 @@ class Settings:
 
         # 2. Procesar claves en settings.json (migración desde texto plano o lectura de DPAPI/fallback)
         raw_keys = disk_data.get("api_keys") if isinstance(disk_data.get("api_keys"), dict) else {}
-        needs_migration_save = False
         has_plaintext_on_disk = False
 
         for k, raw_val in raw_keys.items():

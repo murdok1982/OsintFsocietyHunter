@@ -129,8 +129,8 @@ class GithubDeep(Module):
     @staticmethod
     async def _text(ctx, url: str) -> str:
         try:
-            r = await ctx.http.get(url, timeout=15)
-        except httpx.HTTPError:
+            r = await ctx.safe_get(url, timeout=15)
+        except (httpx.HTTPError, ValueError):
             return ""
         return r.text if r.status_code == 200 and "<html" not in r.text[:200].lower() else ""
 

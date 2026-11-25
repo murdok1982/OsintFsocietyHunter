@@ -14,6 +14,7 @@ from PIL import Image, ImageStat
 from .config import settings
 from .db import db
 from .models import ENTITY_TYPES
+from .security import safe_get
 
 CASE_EID = "case"
 PHOTO_REL = "misma foto de perfil"
@@ -53,7 +54,7 @@ def dhash(data: bytes) -> int | None:
 
 async def _hash_avatar(http: httpx.AsyncClient, url: str) -> str:
     try:
-        r = await http.get(url, timeout=12)
+        r = await safe_get(http, url, timeout=12)
         if r.status_code != 200 or len(r.content) > 6_000_000 or "image" not in r.headers.get("content-type", "image"):
             return ""
         h = dhash(r.content)

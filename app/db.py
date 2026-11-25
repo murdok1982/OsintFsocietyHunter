@@ -1,5 +1,6 @@
 from contextlib import contextmanager
 import json
+from pathlib import Path
 import sqlite3
 import threading
 import time
@@ -7,7 +8,7 @@ import time
 from .config import DATA_DIR
 from .models import display_label, entity_id, normalize
 
-CURRENT_SCHEMA_VERSION = 2
+CURRENT_SCHEMA_VERSION = 3
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_version(
@@ -52,6 +53,49 @@ CREATE TABLE IF NOT EXISTS runs(
     finished REAL
 );
 CREATE INDEX IF NOT EXISTS runs_case ON runs(case_id, entity_id);
+CREATE TABLE IF NOT EXISTS evidence(
+    id TEXT PRIMARY KEY,
+    case_id INTEGER NOT NULL,
+    entity_id TEXT,
+    source TEXT NOT NULL,
+    method TEXT NOT NULL,
+    url TEXT,
+    published_at REAL,
+    collected_at REAL NOT NULL,
+    sha256 TEXT NOT NULL,
+    content TEXT NOT NULL,
+    transforms TEXT DEFAULT '[]',
+    verification TEXT DEFAULT 'unverified',
+    confidence REAL DEFAULT 0.5,
+    notes TEXT DEFAULT '',
+    version INTEGER DEFAULT 1,
+    dedup_key TEXT NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS evidence_dedup ON evidence(case_id, dedup_key);
+CREATE INDEX IF NOT EXISTS evidence_case ON evidence(case_id, collected_at);
+CREATE INDEX IF NOT EXISTS evidence_entity ON evidence(case_id, entity_id);
+CREATE TABLE IF NOT EXISTS jobs(
+    id TEXT PRIMARY KEY,
+    case_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    status TEXT NOT NULL,
+    payload TEXT DEFAULT '{}',
+    error TEXT DEFAULT '',
+    created REAL NOT NULL,
+    updated REAL NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS jobs_case ON jobs(case_id, created);
+CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status);
+CREATE TABLE IF NOT EXISTS job_events(
+    job_id TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    payload TEXT NOT NULL,
+    created REAL NOT NULL,
+    PRIMARY KEY(job_id, seq),
+    FOREIGN KEY(job_id) REFERENCES jobs(id) ON DELETE CASCADE
+);
 """
 
 
@@ -79,13 +123,17 @@ def merge_attrs(old: dict, new: dict) -> dict:
 
 class DB:
     def __init__(self, path=DATA_DIR / "osint.db"):
-        self.conn = sqlite3.connect(path, check_same_thread=False)
+        self.path = path
+        self.conn = sqlite3.connect(path, check_same_thread=False, timeout=30.0)
         self.conn.row_factory = sqlite3.Row
         self.lock = threading.RLock()
         self._batch_depth = 0
+        self.fts_available = False
         with self.lock:
             self.conn.execute("PRAGMA journal_mode=WAL")
             self.conn.execute("PRAGMA synchronous=NORMAL")
+            self.conn.execute("PRAGMA foreign_keys=ON")
+            self.conn.execute("PRAGMA busy_timeout=30000")
             self.conn.executescript(SCHEMA)
             self._migrate()
             self.conn.commit()
@@ -114,6 +162,67 @@ class DB:
             """)
             ver = 2
             self.conn.execute("UPDATE schema_version SET version=?", (ver,))
+
+        if ver < 3:
+            self.conn.executescript("""
+                CREATE INDEX IF NOT EXISTS entities_case_created ON entities(case_id, created);
+                CREATE INDEX IF NOT EXISTS entities_case_root ON entities(case_id, root);
+                CREATE INDEX IF NOT EXISTS runs_module_success ON runs(case_id, module, status, finished);
+                CREATE INDEX IF NOT EXISTS evidence_sha ON evidence(case_id, sha256);
+                CREATE INDEX IF NOT EXISTS evidence_verification ON evidence(case_id, verification);
+            """)
+            try:
+                self.conn.execute(
+                    "CREATE VIRTUAL TABLE IF NOT EXISTS evidence_fts USING fts5("
+                    "evidence_id UNINDEXED, content, source, notes, tokenize='unicode61')"
+                )
+                self.conn.executescript("""
+                    CREATE TRIGGER IF NOT EXISTS evidence_ai AFTER INSERT ON evidence BEGIN
+                        INSERT INTO evidence_fts(evidence_id, content, source, notes)
+                        VALUES (new.id, new.content, new.source, new.notes);
+                    END;
+                    CREATE TRIGGER IF NOT EXISTS evidence_ad AFTER DELETE ON evidence BEGIN
+                        DELETE FROM evidence_fts WHERE evidence_id = old.id;
+                    END;
+                    CREATE TRIGGER IF NOT EXISTS evidence_au AFTER UPDATE ON evidence BEGIN
+                        DELETE FROM evidence_fts WHERE evidence_id = old.id;
+                        INSERT INTO evidence_fts(evidence_id, content, source, notes)
+                        VALUES (new.id, new.content, new.source, new.notes);
+                    END;
+                """)
+                self.fts_available = True
+            except sqlite3.OperationalError:
+                self.fts_available = False
+            ver = 3
+            self.conn.execute("UPDATE schema_version SET version=?", (ver,))
+
+        if ver >= 3:
+            self._ensure_fts()
+
+    def _ensure_fts(self) -> None:
+        """Crea/verifica FTS5 de forma idempotente (también tras reinicios)."""
+        try:
+            self.conn.execute(
+                "CREATE VIRTUAL TABLE IF NOT EXISTS evidence_fts USING fts5("
+                "evidence_id UNINDEXED, content, source, notes, tokenize='unicode61')"
+            )
+            self.conn.executescript("""
+                CREATE TRIGGER IF NOT EXISTS evidence_ai AFTER INSERT ON evidence BEGIN
+                    INSERT INTO evidence_fts(evidence_id, content, source, notes)
+                    VALUES (new.id, new.content, new.source, new.notes);
+                END;
+                CREATE TRIGGER IF NOT EXISTS evidence_ad AFTER DELETE ON evidence BEGIN
+                    DELETE FROM evidence_fts WHERE evidence_id = old.id;
+                END;
+                CREATE TRIGGER IF NOT EXISTS evidence_au AFTER UPDATE ON evidence BEGIN
+                    DELETE FROM evidence_fts WHERE evidence_id = old.id;
+                    INSERT INTO evidence_fts(evidence_id, content, source, notes)
+                    VALUES (new.id, new.content, new.source, new.notes);
+                END;
+            """)
+            self.fts_available = True
+        except sqlite3.OperationalError:
+            self.fts_available = False
 
     def schema_version(self) -> int:
         with self.lock:
@@ -190,8 +299,13 @@ class DB:
 
     def delete_case(self, case_id: int) -> None:
         with self.batch():
-            for table in ("entities", "edges", "runs"):
-                self.conn.execute(f"DELETE FROM {table} WHERE case_id=?", (case_id,))
+            for table in ("entities", "edges", "runs", "evidence", "job_events", "jobs"):
+                if table == "job_events":
+                    self.conn.execute(
+                        "DELETE FROM job_events WHERE job_id IN (SELECT id FROM jobs WHERE case_id=?)", (case_id,)
+                    )
+                else:
+                    self.conn.execute(f"DELETE FROM {table} WHERE case_id=?", (case_id,))
             self.conn.execute("DELETE FROM cases WHERE id=?", (case_id,))
 
     # ---------- entidades ----------
@@ -205,6 +319,7 @@ class DB:
             "attrs": attrs,
             "root": bool(row["root"]),
             "pivot": bool(row["pivot"]),
+            "created": row["created"] if "created" in row.keys() else None,
             "label": display_label(row["type"], row["value"], attrs),
         }
 
@@ -374,6 +489,310 @@ class DB:
             "edges": [dict(r) for r in edges],
             "runs": [dict(r) for r in runs],
         }
+
+    # ---------- jobs persistentes ----------
+    def create_job(self, job_id: str, case_id: int, kind: str, payload: dict | None = None) -> dict:
+        now = time.time()
+        with self.lock:
+            self.conn.execute(
+                "INSERT INTO jobs(id, case_id, kind, status, payload, error, created, updated) "
+                "VALUES(?,?,?,?,?,?,?,?) "
+                "ON CONFLICT(id) DO UPDATE SET case_id=excluded.case_id, kind=excluded.kind, "
+                "status=excluded.status, payload=excluded.payload, error='', updated=excluded.updated",
+                (job_id, case_id, kind, "running", json.dumps(payload or {}, ensure_ascii=False), "", now, now),
+            )
+            self._commit()
+        return self.get_job(job_id)
+
+    def get_job(self, job_id: str) -> dict | None:
+        with self.lock:
+            row = self.conn.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
+        if not row:
+            return None
+        job = dict(row)
+        try:
+            job["payload"] = json.loads(job.get("payload") or "{}")
+        except ValueError:
+            job["payload"] = {}
+        return job
+
+    def set_job_status(self, job_id: str, status: str, error: str = "") -> None:
+        with self.lock:
+            self.conn.execute(
+                "UPDATE jobs SET status=?, error=?, updated=? WHERE id=?",
+                (status, str(error)[:1000], time.time(), job_id),
+            )
+            self._commit()
+
+    def add_job_event(self, job_id: str, seq: int, payload: dict) -> None:
+        with self.lock:
+            self.conn.execute(
+                "INSERT OR REPLACE INTO job_events(job_id, seq, payload, created) VALUES(?,?,?,?)",
+                (job_id, seq, json.dumps(payload, ensure_ascii=False, default=str), time.time()),
+            )
+            self._commit()
+
+    def get_job_events(self, job_id: str, after_seq: int = -1) -> list[dict]:
+        with self.lock:
+            rows = self.conn.execute(
+                "SELECT seq, payload, created FROM job_events WHERE job_id=? AND seq>? ORDER BY seq",
+                (job_id, after_seq),
+            ).fetchall()
+        out = []
+        for row in rows:
+            try:
+                payload = json.loads(row["payload"])
+            except ValueError:
+                payload = {}
+            out.append({"seq": row["seq"], "payload": payload, "created": row["created"]})
+        return out
+
+    def list_jobs(self, case_id: int | None = None, limit: int = 100) -> list[dict]:
+        with self.lock:
+            if case_id is None:
+                rows = self.conn.execute("SELECT * FROM jobs ORDER BY created DESC LIMIT ?", (limit,)).fetchall()
+            else:
+                rows = self.conn.execute(
+                    "SELECT * FROM jobs WHERE case_id=? ORDER BY created DESC LIMIT ?", (case_id, limit)
+                ).fetchall()
+        out = []
+        for row in rows:
+            item = dict(row)
+            try:
+                item["payload"] = json.loads(item.get("payload") or "{}")
+            except ValueError:
+                item["payload"] = {}
+            item["events"] = self.get_job_events(item["id"])
+            out.append(item)
+        return out
+
+    def recover_interrupted_jobs(self) -> int:
+        """Marca jobs que quedaron 'running' tras un reinicio. Devuelve cuántos."""
+        with self.lock:
+            cur = self.conn.execute(
+                "UPDATE jobs SET status='interrupted', error='Proceso reiniciado', updated=? WHERE status='running'",
+                (time.time(),),
+            )
+            self._commit()
+            return cur.rowcount
+
+    # ---------- evidencias ----------
+    @staticmethod
+    def _evidence(row) -> dict:
+        item = dict(row)
+        try:
+            item["transforms"] = json.loads(item.get("transforms") or "[]")
+        except ValueError:
+            item["transforms"] = []
+        return item
+
+    def insert_evidence(self, record: dict) -> tuple[dict, bool]:
+        """Inserta una evidencia append-only. Devuelve (registro, creada)."""
+        with self.lock:
+            existing = self.conn.execute(
+                "SELECT * FROM evidence WHERE case_id=? AND dedup_key=?",
+                (record["case_id"], record["dedup_key"]),
+            ).fetchone()
+            if existing:
+                return self._evidence(existing), False
+            self.conn.execute(
+                "INSERT INTO evidence(id, case_id, entity_id, source, method, url, published_at, collected_at, "
+                "sha256, content, transforms, verification, confidence, notes, version, dedup_key) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    record["id"], record["case_id"], record.get("entity_id"), record["source"], record["method"],
+                    record.get("url"), record.get("published_at"), record["collected_at"], record["sha256"],
+                    record["content"], json.dumps(record.get("transforms") or [], ensure_ascii=False),
+                    record.get("verification", "unverified"), float(record.get("confidence", 0.5)),
+                    record.get("notes", ""), int(record.get("version", 1)), record["dedup_key"],
+                ),
+            )
+            self._commit()
+            row = self.conn.execute("SELECT * FROM evidence WHERE id=?", (record["id"],)).fetchone()
+        return self._evidence(row), True
+
+    def get_evidence(self, evidence_id: str) -> dict | None:
+        with self.lock:
+            row = self.conn.execute("SELECT * FROM evidence WHERE id=?", (evidence_id,)).fetchone()
+        return self._evidence(row) if row else None
+
+    def list_evidence(
+        self,
+        case_id: int,
+        *,
+        q: str | None = None,
+        verification: str | None = None,
+        entity_id: str | None = None,
+        limit: int = 200,
+        offset: int = 0,
+    ) -> list[dict]:
+        limit = max(1, min(int(limit), 1000))
+        offset = max(0, int(offset))
+        params: list = []
+        sql = "SELECT e.* FROM evidence e"
+        where = ["e.case_id=?"]
+        params.append(case_id)
+        if q:
+            if self.fts_available:
+                safe_terms = " ".join(f'"{t}"' for t in q.replace('"', " ").split() if t)
+                if safe_terms:
+                    sql += " JOIN evidence_fts f ON f.evidence_id = e.id"
+                    where.append("evidence_fts MATCH ?")
+                    params.append(safe_terms)
+            else:
+                where.append("(e.content LIKE ? OR e.notes LIKE ? OR e.source LIKE ?)")
+                params.extend([f"%{q}%"] * 3)
+        if verification:
+            where.append("e.verification=?")
+            params.append(verification)
+        if entity_id:
+            where.append("e.entity_id=?")
+            params.append(entity_id)
+        sql += " WHERE " + " AND ".join(where) + " ORDER BY e.collected_at DESC LIMIT ? OFFSET ?"
+        params.extend([limit, offset])
+        with self.lock:
+            rows = self.conn.execute(sql, tuple(params)).fetchall()
+        return [self._evidence(r) for r in rows]
+
+    def update_evidence_meta(self, evidence_id: str, *, verification: str | None = None,
+                             confidence: float | None = None, notes: str | None = None) -> dict | None:
+        fields, params = [], []
+        if verification is not None:
+            fields.append("verification=?")
+            params.append(verification)
+        if confidence is not None:
+            fields.append("confidence=?")
+            params.append(max(0.0, min(1.0, float(confidence))))
+        if notes is not None:
+            fields.append("notes=?")
+            params.append(str(notes)[:10000])
+        if not fields:
+            return self.get_evidence(evidence_id)
+        params.append(evidence_id)
+        with self.lock:
+            self.conn.execute(f"UPDATE evidence SET {', '.join(fields)} WHERE id=?", tuple(params))
+            self._commit()
+        return self.get_evidence(evidence_id)
+
+    def evidence_version(self, case_id: int, entity_id: str | None, source: str, method: str) -> int:
+        with self.lock:
+            row = self.conn.execute(
+                "SELECT COUNT(*) AS n FROM evidence WHERE case_id=? AND COALESCE(entity_id,'')=? AND source=? AND method=?",
+                (case_id, entity_id or "", source, method),
+            ).fetchone()
+        return int(row["n"]) + 1
+
+    def evidence_ids_by_entity(self, case_id: int) -> dict[str, list[str]]:
+        with self.lock:
+            rows = self.conn.execute(
+                "SELECT entity_id, id FROM evidence WHERE case_id=? AND entity_id IS NOT NULL ORDER BY collected_at DESC",
+                (case_id,),
+            ).fetchall()
+        out: dict[str, list[str]] = {}
+        for row in rows:
+            bucket = out.setdefault(row["entity_id"], [])
+            if len(bucket) < 5:
+                bucket.append(row["id"])
+        return out
+
+    def evidence_stats(self, case_id: int) -> dict:
+        with self.lock:
+            rows = self.conn.execute(
+                "SELECT verification, COUNT(*) AS n FROM evidence WHERE case_id=? GROUP BY verification",
+                (case_id,),
+            ).fetchall()
+            total = self.conn.execute("SELECT COUNT(*) AS n FROM evidence WHERE case_id=?", (case_id,)).fetchone()["n"]
+        by_verification = {r["verification"]: r["n"] for r in rows}
+        return {"total": total, "by_verification": by_verification}
+
+    # ---------- estadísticas / mantenimiento ----------
+    def case_counts(self, case_id: int) -> dict:
+        with self.lock:
+            entities = self.conn.execute("SELECT COUNT(*) AS n FROM entities WHERE case_id=?", (case_id,)).fetchone()["n"]
+            edges = self.conn.execute("SELECT COUNT(*) AS n FROM edges WHERE case_id=?", (case_id,)).fetchone()["n"]
+            evidence = self.conn.execute("SELECT COUNT(*) AS n FROM evidence WHERE case_id=?", (case_id,)).fetchone()["n"]
+            jobs = self.conn.execute("SELECT COUNT(*) AS n FROM jobs WHERE case_id=?", (case_id,)).fetchone()["n"]
+            runs = self.conn.execute("SELECT COUNT(*) AS n FROM runs WHERE case_id=?", (case_id,)).fetchone()["n"]
+            types = self.conn.execute(
+                "SELECT type, COUNT(*) AS n FROM entities WHERE case_id=? GROUP BY type ORDER BY n DESC",
+                (case_id,),
+            ).fetchall()
+            roots = self.conn.execute(
+                "SELECT COUNT(*) AS n FROM entities WHERE case_id=? AND root=1", (case_id,)
+            ).fetchone()["n"]
+            evidence_bytes = self.conn.execute(
+                "SELECT COALESCE(SUM(LENGTH(content)),0) AS n FROM evidence WHERE case_id=?", (case_id,)
+            ).fetchone()["n"]
+        return {
+            "entities": entities,
+            "edges": edges,
+            "evidence": evidence,
+            "jobs": jobs,
+            "runs": runs,
+            "roots": roots,
+            "evidence_bytes": evidence_bytes,
+            "by_type": {r["type"]: r["n"] for r in types},
+        }
+
+    def recent_runs(self, case_id: int, limit: int = 15) -> list[dict]:
+        with self.lock:
+            rows = self.conn.execute(
+                "SELECT * FROM runs WHERE case_id=? ORDER BY id DESC LIMIT ?", (case_id, max(1, min(limit, 100)))
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def run_stats(self, case_id: int) -> dict:
+        with self.lock:
+            rows = self.conn.execute(
+                "SELECT status, COUNT(*) AS n FROM runs WHERE case_id=? GROUP BY status", (case_id,)
+            ).fetchall()
+        return {r["status"]: r["n"] for r in rows}
+
+    def module_stats(self, case_id: int) -> list[dict]:
+        with self.lock:
+            rows = self.conn.execute(
+                "SELECT module, status, COUNT(*) AS n, MAX(finished) AS last "
+                "FROM runs WHERE case_id=? GROUP BY module, status ORDER BY module",
+                (case_id,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def latest_module_runs(self) -> dict[str, dict]:
+        with self.lock:
+            rows = self.conn.execute(
+                "SELECT r.module, r.status, r.message, r.finished, r.case_id FROM runs r "
+                "JOIN (SELECT module, MAX(id) AS max_id FROM runs GROUP BY module) m ON m.max_id = r.id"
+            ).fetchall()
+        return {
+            r["module"]: {
+                "status": r["status"], "message": r["message"], "finished": r["finished"], "case_id": r["case_id"],
+            }
+            for r in rows
+        }
+
+    def backup_to(self, destination) -> str:
+        """Copia consistente usando la API de backup de SQLite (compatible con WAL)."""
+        dest = Path(destination)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with self.lock:
+            target = sqlite3.connect(dest)
+            try:
+                self.conn.backup(target)
+            finally:
+                target.close()
+        return str(dest)
+
+    def checkpoint(self) -> None:
+        with self.lock:
+            self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            self.conn.execute("PRAGMA optimize")
+
+    def table_counts(self) -> dict:
+        with self.lock:
+            return {
+                table: self.conn.execute(f"SELECT COUNT(*) AS n FROM {table}").fetchone()["n"]
+                for table in ("cases", "entities", "edges", "runs", "evidence", "jobs")
+            }
 
 
 db = DB()

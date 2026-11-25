@@ -19,8 +19,8 @@ class UrlFetch(Module):
     sources = ("HTTP directo",)
 
     async def run(self, ctx):
-        r = await ctx.http.get(ctx.value, timeout=20)
-        chain = [str(h.url) for h in r.history] + [str(r.url)]
+        r = await ctx.safe_get(ctx.value, timeout=20)
+        chain = list(r.extensions.get("osint_history") or [str(r.url)])
         host = urlparse(str(r.url)).hostname or ""
         orig_host = urlparse(ctx.value).hostname or ""
         ctx.enrich({

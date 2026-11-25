@@ -3,6 +3,9 @@ import io
 
 from PIL import ExifTags, Image
 
+from .config import settings
+from .external_tools import exiftool_metadata, tesseract_text
+
 WANTED = {
     "Make": "Marca cámara", "Model": "Modelo cámara", "LensModel": "Objetivo", "Software": "Software",
     "DateTime": "Fecha modificación", "DateTimeOriginal": "Fecha captura", "Artist": "Autor",
@@ -71,6 +74,34 @@ def analyze_image(data: bytes, filename: str) -> dict:
                 out["Altitud (m)"] = round(_ratio(gps["GPSAltitude"]), 1)
     if "xmp" in img.info or b"<x:xmpmeta" in data[:200_000]:
         out["XMP"] = "Contiene metadatos XMP (posible historial de edición)"
+
+    # Enriquecimiento opcional con herramientas externas (degradación controlada).
+    if settings.get("external_tools"):
+        extra = exiftool_metadata(data, filename)
+        labels = {
+            "Author": "Autor (ExifTool)", "Creator": "Creador (ExifTool)", "Producer": "Productor (ExifTool)",
+            "CreateDate": "Fecha creación (ExifTool)", "ModifyDate": "Fecha modificación (ExifTool)",
+            "Make": "Marca cámara (ExifTool)", "Model": "Modelo cámara (ExifTool)",
+            "LensModel": "Objetivo (ExifTool)", "Software": "Software (ExifTool)",
+            "Copyright": "Copyright (ExifTool)", "ImageDescription": "Descripción (ExifTool)",
+        }
+        for key, label in labels.items():
+            value = extra.get(key)
+            if value and label not in out:
+                out[label] = str(value)[:1000]
+        if "_lat" not in out:
+            try:
+                lat = float(extra.get("GPSLatitude"))
+                lon = float(extra.get("GPSLongitude"))
+                if -90 <= lat <= 90 and -180 <= lon <= 180 and (lat or lon):
+                    out["_lat"], out["_lon"] = round(lat, 6), round(lon, 6)
+            except (TypeError, ValueError):
+                pass
+    if settings.get("ocr_images"):
+        text = tesseract_text(data, filename)
+        if text:
+            out["Texto OCR"] = text[:8000]
+
     if len(out) <= 8 and "_lat" not in out:
         out["Aviso"] = "Sin metadatos EXIF: probablemente se subió a una red social que los elimina"
     return out

@@ -407,7 +407,7 @@ class HIBP(Module):
     async def run(self, ctx):
         r = await ctx.http.get(
             f"https://haveibeenpwned.com/api/v3/breachedaccount/{ctx.value}?truncateResponse=false",
-            headers={"hibp-api-key": ctx.key("hibp"), "user-agent": "OsintHunter"},
+            headers={"hibp-api-key": ctx.key("hibp"), "user-agent": "OsintFsocietyHunter/2.0"},
         )
         if r.status_code == 404:
             return

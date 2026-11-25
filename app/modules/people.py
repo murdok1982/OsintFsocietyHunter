@@ -8,7 +8,7 @@ from .base import Module, register
 from .username import PROFILE_URLS
 
 # Wikimedia exige un User-Agent que identifique la herramienta
-WIKI_UA = {"User-Agent": "OsintHunter/1.0 (https://github.com/osinthunter; herramienta OSINT local de escritorio)",
+WIKI_UA = {"User-Agent": "OsintFsocietyHunter/2.0 (herramienta OSINT local de escritorio)",
            "Accept": "application/json"}
 
 

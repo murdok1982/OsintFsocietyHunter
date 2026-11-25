@@ -117,7 +117,7 @@ class Geocode(Module):
                 st, d = await ctx.get_json(
                     "https://nominatim.openstreetmap.org/search",
                     params={"q": q, "format": "json", "limit": 1, "accept-language": "es"},
-                    headers={"User-Agent": "OsintHunter/1.0 (herramienta OSINT local)"},
+                    headers={"User-Agent": "OsintFsocietyHunter/2.0 (herramienta OSINT local)"},
                 )
                 _geo_last = time.time()
             if st != 200 or not isinstance(d, list):
@@ -226,15 +226,15 @@ def page_meta(page: str) -> dict:
     return out
 
 
-async def _home(http, url: str) -> dict:
+async def _home(ctx, url: str) -> dict:
     """Metadatos de la portada del sitio: lo que se repite ahí es genérico, no del perfil."""
     p = urlparse(url)
     host = f"{p.scheme}://{p.netloc}/"
     if host not in _home_cache:
         try:
-            r = await http.get(host, timeout=12)
+            r = await ctx.safe_get(host, timeout=12)
             _home_cache[host] = page_meta(r.text) if r.status_code == 200 else {}
-        except httpx.HTTPError:
+        except (httpx.HTTPError, ValueError):
             _home_cache[host] = {}
     return _home_cache[host]
 
@@ -281,7 +281,7 @@ class AccountPage(Module):
             raise Skip("La cuenta no tiene una URL que abrir")
         a = ctx.entity.get("attrs") or {}
         user, platform = str(a.get("Usuario") or ""), str(a.get("Plataforma") or "")
-        r = await ctx.http.get(url, timeout=15)
+        r = await ctx.safe_get(url, timeout=15)
         if r.status_code in (404, 410):
             ctx.enrich({"Página del perfil": "No existe (error 404): puede ser un falso positivo"})
             ctx.message = "La página del perfil no existe"
@@ -289,7 +289,7 @@ class AccountPage(Module):
         meta = page_meta(r.text)
         if r.status_code != 200 or WALL_TITLES.search(meta["title"]) and not meta.get("og:title"):
             raise Skip(f"La página no deja leer el perfil sin navegador (respuesta {r.status_code})")
-        home = await _home(ctx.http, url)
+        home = await _home(ctx, url)
         host = (urlparse(str(r.url)).hostname or "").removeprefix("www.")
         same = lambda k: meta.get(k) and meta.get(k) == home.get(k)  # noqa: E731
         name = None

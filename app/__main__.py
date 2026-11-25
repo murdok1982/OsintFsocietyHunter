@@ -19,7 +19,7 @@ def main() -> None:
     url = f"http://{host}:{port}"
     open_browser = "--no-browser" not in sys.argv
     if _in_use(host, port):
-        print(f"\n  OsintHunter ya está abierto en {url}\n")
+        print(f"\n  OsintFsocietyHunter ya está abierto en {url}\n")
         if open_browser:
             webbrowser.open(url)
         return
@@ -27,7 +27,7 @@ def main() -> None:
 
     if open_browser:
         threading.Timer(1.5, lambda: webbrowser.open(url)).start()
-    print(f"\n  OsintHunter funcionando en {url}\n  Cierra esta ventana para detenerlo.\n")
+    print(f"\n  OsintFsocietyHunter funcionando en {url}\n  Cierra esta ventana para detenerlo.\n")
     uvicorn.run(app, host=host, port=port, log_level="warning")
 
 

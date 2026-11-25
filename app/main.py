@@ -1,27 +1,53 @@
+import asyncio
 import json
+import logging
 import secrets
 import time
+import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import __version__
+from .ai import AIResponseError, AIUnavailable, ai_status, analyze as ai_analyze
 from .analysis import score_identities
-from .config import WEB_DIR, settings
+from .cache import dns_cache, http_cache
+from .config import APP_MOTTO, APP_NAME, APP_TAGLINE, DATA_DIR, WEB_DIR, settings
+from .correlation import correlate
 from .db import db
 from .engine import engine
+from .evidence import (
+    create_evidence,
+    evidence_summary,
+    export_evidence_csv,
+    record_entity_finding,
+    update_evidence,
+    verify_evidence,
+)
 from .exif import analyze_image
+from .geoint import collect_locations
+from .metrics import configure_logging, data_dir_size, metrics, resource_snapshot
 from .models import ENTITY_TYPES, detect_type
 from .modules import REGISTRY
 from .modules.username import PROFILE_URLS as MANUAL_PROFILE_URLS
+from .reports import REPORT_TYPES, render_report
+from .resilience import breakers
+from .security import RateLimiter, UnsafeURLError, UploadRejected, sanitize_filename, sanitize_text, validate_upload
+from .timeline import collect_timeline, timeline_csv
+
+configure_logging()
+log = logging.getLogger("osint")
 
 SESSION_TOKEN = secrets.token_urlsafe(32)
 STATE_CHANGING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+rate_limiter = RateLimiter(rate_per_minute=300, burst=120)
 
 
 def _validate_ai_base_url(url: str) -> str:
@@ -43,7 +69,7 @@ async def lifespan(_app: FastAPI):
     await engine.stop()
 
 
-app = FastAPI(title="OsintHunter", version=__version__, lifespan=lifespan)
+app = FastAPI(title=f"{APP_NAME} — {APP_TAGLINE}", version=__version__, lifespan=lifespan)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"], www_redirect=False)
 
 
@@ -106,6 +132,35 @@ class AnalyzeIn(BaseModel):
     ai: bool = False
 
 
+class EvidenceIn(BaseModel):
+    source: str = Field(min_length=1, max_length=200)
+    method: str = Field(default="manual", max_length=100)
+    content: Any
+    entity_id: str | None = Field(default=None, max_length=4096)
+    url: str | None = Field(default=None, max_length=2048)
+    published_at: float | None = None
+    collected_at: float | None = None
+    transforms: list[str] | None = None
+    verification: str = "unverified"
+    confidence: float = Field(default=0.5, ge=0.0, le=1.0)
+    notes: str = Field(default="", max_length=10000)
+
+
+class EvidenceMetaIn(BaseModel):
+    verification: str | None = None
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    notes: str | None = Field(default=None, max_length=10000)
+
+
+class AIAnalyzeIn(BaseModel):
+    agent: str = Field(default="director", max_length=40)
+    question: str = Field(default="", max_length=2000)
+
+
+class BackupIn(BaseModel):
+    name: str = ""
+
+
 def _case(case_id: int) -> dict:
     c = db.get_case(case_id)
     if not c:
@@ -127,7 +182,77 @@ def meta():
              "keys": [], "optional_keys": [], "sources": [], "ready": True},
         ],
         "ai_ready": bool(settings.get("ai_base_url") and settings.get("ai_model")),
+        "platform": {
+            "name": f"{APP_NAME} — {APP_TAGLINE}",
+            "motto": APP_MOTTO,
+            "schema": db.schema_version(),
+        },
     }
+
+
+@app.get("/api/health")
+def health():
+    resources = resource_snapshot()
+    return {
+        "status": "ok",
+        "version": __version__,
+        "schema": db.schema_version(),
+        "fts": db.fts_available,
+        "engines": {
+            "database": "ok",
+            "http": "ok" if engine.http is not None else "starting",
+            "ai": "configured" if ai_status()["configured"] else "optional",
+        },
+        "resources": resources,
+        "tables": db.table_counts(),
+        "uptime_s": metrics.snapshot()["uptime_s"],
+    }
+
+
+@app.get("/api/system/metrics")
+def system_metrics():
+    return {
+        "metrics": metrics.snapshot(),
+        "resources": resource_snapshot(),
+        "data_dir_bytes": data_dir_size(),
+        "cache": {"http": http_cache.stats(), "dns": dns_cache.stats()},
+        "circuit_breakers": breakers.snapshot(),
+        "tables": db.table_counts(),
+        "schema": db.schema_version(),
+    }
+
+
+@app.get("/api/adapters")
+def adapters():
+    latest = db.latest_module_runs()
+    items = []
+    for module in REGISTRY.values():
+        meta = module.meta()
+        breaker = breakers.get(f"module:{module.name}")
+        last = latest.get(module.name) or {}
+        required_ok = (not module.keys) or all(settings.key(k) for k in module.keys)
+        state = "degraded" if breaker.state.value == "open" else ("configured" if module.keys and required_ok else "ready")
+        meta.update({
+            "ready": required_ok,
+            "state": state,
+            "breaker": breaker.snapshot(),
+            "last_run": last or None,
+        })
+        items.append(meta)
+    categories = {}
+    for item in items:
+        categories[item["category"]] = categories.get(item["category"], 0) + 1
+    return {
+        "adapters": sorted(items, key=lambda x: (x["category"], x["name"])),
+        "categories": categories,
+        "total": len(items),
+        "policy": "Las fuentes opcionales sin clave se omiten; el fallo de una fuente no detiene la investigación.",
+    }
+
+
+@app.get("/api/ai/status")
+def ai_status_endpoint():
+    return ai_status()
 
 
 @app.post("/api/detect")
@@ -166,6 +291,114 @@ def get_case(case_id: int):
     return {"case": _case(case_id), **db.graph(case_id)}
 
 
+@app.get("/api/cases/{case_id}/dashboard")
+def case_dashboard(case_id: int):
+    case = _case(case_id)
+    counts = db.case_counts(case_id)
+    evidence = evidence_summary(case_id)
+    run_stats = db.run_stats(case_id)
+    recent_runs = db.recent_runs(case_id, 12)
+    modules = db.module_stats(case_id)
+    jobs = db.list_jobs(case_id, 10)
+    graph = db.graph(case_id)
+    roots = [e for e in graph["entities"] if e.get("root")]
+    accounts = [e for e in graph["entities"] if e["type"] == "account"]
+    confirmed = [a for a in accounts if (a.get("attrs") or {}).get("_verdict") == "confirmada"]
+    sources_ok = sum(1 for m in modules if m["status"] in ("ok", "empty"))
+    sources_error = sum(1 for m in modules if m["status"] == "error")
+    activity = [
+        {
+            "kind": "run", "at": run.get("finished") or run.get("started"),
+            "title": f"{run.get('module')} · {run.get('status')}",
+            "detail": run.get("message") or "", "entity_id": run.get("entity_id"),
+        }
+        for run in recent_runs
+    ]
+    for item in evidence.get("recent", []):
+        activity.append({
+            "kind": "evidence", "at": item.get("collected_at"),
+            "title": f"Evidencia · {item.get('source')}", "detail": item.get("method") or "",
+            "entity_id": item.get("entity_id"),
+        })
+    activity.sort(key=lambda x: x.get("at") or 0, reverse=True)
+    return {
+        "case": case,
+        "counts": counts,
+        "evidence": evidence,
+        "runs": run_stats,
+        "jobs": jobs,
+        "modules": modules,
+        "roots": [{"id": r["id"], "type": r["type"], "label": r.get("label"), "value": r["value"]} for r in roots[:10]],
+        "identity": {
+            "accounts": len(accounts),
+            "confirmed": len(confirmed),
+            "high_confidence": sum(1 for a in accounts if ((a.get("attrs") or {}).get("Confianza") or 0) >= 70),
+        },
+        "sources": {
+            "ok": sources_ok,
+            "errors": sources_error,
+            "circuit_open": sum(1 for b in breakers.snapshot() if b["state"] == "open"),
+        },
+        "activity": activity[:15],
+        "health": {
+            "schema": db.schema_version(),
+            "fts": db.fts_available,
+            "ai": ai_status()["configured"],
+            "resources": resource_snapshot(),
+        },
+    }
+
+
+@app.get("/api/cases/{case_id}/jobs")
+def case_jobs(case_id: int, limit: int = Query(default=50, ge=1, le=200)):
+    _case(case_id)
+    return {"jobs": db.list_jobs(case_id, limit)}
+
+
+@app.get("/api/cases/{case_id}/intelligence")
+async def case_intelligence(case_id: int):
+    _case(case_id)
+    return await asyncio.to_thread(correlate, case_id)
+
+
+@app.get("/api/cases/{case_id}/geoint")
+def case_geoint(case_id: int):
+    _case(case_id)
+    return collect_locations(case_id)
+
+
+@app.get("/api/cases/{case_id}/geoint/export")
+def case_geoint_export(case_id: int):
+    case = _case(case_id)
+    payload = json.dumps(collect_locations(case_id), ensure_ascii=False)
+    name = sanitize_filename(case["name"], "caso")
+    return Response(
+        payload, media_type="application/geo+json",
+        headers={"Content-Disposition": f'attachment; filename="geoint_{name}.geojson"'},
+    )
+
+
+@app.get("/api/cases/{case_id}/timeline")
+def case_timeline(case_id: int):
+    _case(case_id)
+    return collect_timeline(case_id)
+
+
+@app.get("/api/cases/{case_id}/timeline/export")
+def case_timeline_export(case_id: int, format: str = Query(default="csv", pattern="^(csv|json)$")):
+    case = _case(case_id)
+    name = sanitize_filename(case["name"], "caso")
+    if format == "json":
+        payload = json.dumps(collect_timeline(case_id), ensure_ascii=False, indent=2)
+        media = "application/json"
+        filename = f"timeline_{name}.json"
+    else:
+        payload = timeline_csv(case_id)
+        media = "text/csv; charset=utf-8"
+        filename = f"timeline_{name}.csv"
+    return Response(payload, media_type=media, headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
 @app.patch("/api/cases/{case_id}")
 def update_case(case_id: int, body: CaseIn):
     _case(case_id)
@@ -188,7 +421,9 @@ def add_entity(case_id: int, body: EntityIn):
     if etype not in ENTITY_TYPES:
         raise HTTPException(400, "Tipo desconocido")
     parent = db.get_entity(case_id, body.parent) if body.parent else None
-    ent, _ = db.upsert_entity(case_id, etype, value, body.attrs or {}, root=not parent)
+    ent, created = db.upsert_entity(case_id, etype, value, body.attrs or {}, root=not parent)
+    if created:
+        record_entity_finding(case_id, ent, "manual", "Entrada manual del analista", confidence=0.7)
     if parent:
         db.add_edge(case_id, parent["id"], ent["id"], body.rel or "relacionado", "manual")
     db.touch(case_id)
@@ -292,13 +527,151 @@ async def analyze(case_id: int, body: AnalyzeIn):
     return {"job_id": job.id}
 
 
+@app.get("/api/cases/{case_id}/evidence")
+def list_evidence(
+    case_id: int,
+    q: str | None = Query(default=None, max_length=200),
+    verification: str | None = Query(default=None, max_length=30),
+    entity_id: str | None = Query(default=None, max_length=4096),
+    limit: int = Query(default=100, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
+):
+    _case(case_id)
+    return {
+        "evidence": db.list_evidence(case_id, q=q, verification=verification, entity_id=entity_id, limit=limit, offset=offset),
+        "stats": db.evidence_stats(case_id),
+        "fts": db.fts_available,
+        "chain_of_custody": "append-only · SHA-256 · original preservado",
+    }
+
+
+@app.post("/api/cases/{case_id}/evidence", status_code=201)
+def add_evidence(case_id: int, body: EvidenceIn):
+    _case(case_id)
+    try:
+        item, created = create_evidence(
+            case_id,
+            source=body.source,
+            method=body.method,
+            content=body.content,
+            entity_id=body.entity_id,
+            url=body.url,
+            published_at=body.published_at,
+            collected_at=body.collected_at,
+            transforms=body.transforms,
+            verification=body.verification,
+            confidence=body.confidence,
+            notes=body.notes,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"evidence": item, "created": created}
+
+
+@app.get("/api/evidence/{evidence_id}")
+def get_evidence(evidence_id: str):
+    item = db.get_evidence(evidence_id)
+    if not item:
+        raise HTTPException(404, "Evidencia no encontrada")
+    return item
+
+
+@app.patch("/api/evidence/{evidence_id}")
+def patch_evidence(evidence_id: str, body: EvidenceMetaIn):
+    try:
+        return update_evidence(evidence_id, verification=body.verification, confidence=body.confidence, notes=body.notes)
+    except ValueError as exc:
+        status = 404 if "no encontrada" in str(exc).lower() else 400
+        raise HTTPException(status, str(exc)) from exc
+
+
+@app.post("/api/evidence/{evidence_id}/verify")
+def verify_evidence_endpoint(evidence_id: str):
+    try:
+        return verify_evidence(evidence_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/api/cases/{case_id}/evidence/export")
+def export_evidence(case_id: int):
+    case = _case(case_id)
+    payload = export_evidence_csv(case_id)
+    name = sanitize_filename(case["name"], "caso")
+    return Response(
+        payload, media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="evidence_{name}.csv"'},
+    )
+
+
+@app.get("/api/reports/types")
+def report_types():
+    return {"types": [{"id": key, "title": value} for key, value in REPORT_TYPES.items()], "formats": ["json", "md", "html", "csv", "pdf"]}
+
+
+@app.get("/api/cases/{case_id}/report")
+def case_report(
+    case_id: int,
+    format: str = Query(default="html", pattern="^(json|md|html|csv|pdf)$"),
+    type: str = Query(default="full", pattern="^(identity|domain|infrastructure|socmint|geoint|threat|timeline|document|executive|full)$"),
+):
+    _case(case_id)
+    try:
+        content, media_type, filename = render_report(case_id, format, type)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return Response(
+        content, media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.post("/api/cases/{case_id}/ai/analyze")
+async def case_ai_analyze(case_id: int, body: AIAnalyzeIn):
+    _case(case_id)
+    if engine.http is None:
+        raise HTTPException(503, "Motor HTTP no inicializado")
+    try:
+        return await ai_analyze(case_id, body.agent, body.question, engine.http)
+    except AIUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except AIResponseError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/jobs/{job_id}")
+def get_job(job_id: str):
+    record = db.get_job(job_id)
+    if not record:
+        raise HTTPException(404, "Trabajo no encontrado")
+    record["events"] = db.get_job_events(job_id)
+    record["live"] = job_id in engine.jobs and not engine.jobs[job_id].done
+    return record
+
+
 @app.get("/api/jobs/{job_id}/events")
-async def job_events(job_id: str):
+async def job_events(job_id: str, after: int = Query(default=-1, ge=-1)):
     job = engine.jobs.get(job_id)
     if not job:
-        raise HTTPException(404, "Trabajo no encontrado")
+        record = db.get_job(job_id)
+        if not record:
+            raise HTTPException(404, "Trabajo no encontrado")
+        events = db.get_job_events(job_id, after_seq=after)
+
+        async def replay():
+            for item in events:
+                yield f"data: {json.dumps(item['payload'], ensure_ascii=False, default=str)}\n\n"
+            yield f"data: {json.dumps({'type': 'stream_end', 'status': record['status']}, ensure_ascii=False)}\n\n"
+
+        return StreamingResponse(replay(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
     async def gen():
+        prior_count = max(0, job.seq - len(job.events))
+        for item in db.get_job_events(job_id, after_seq=after):
+            if item["seq"] <= prior_count:
+                yield f"data: {json.dumps(item['payload'], ensure_ascii=False, default=str)}\n\n"
         async for ev in job.stream():
             if ev is None:
                 yield ": ping\n\n"
@@ -308,11 +681,27 @@ async def job_events(job_id: str):
     return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
+@app.post("/api/jobs/{job_id}/resume")
+async def resume_job(job_id: str):
+    try:
+        job = engine.resume_job(job_id)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {"ok": True, "job_id": job.id}
+
+
 @app.post("/api/jobs/{job_id}/cancel")
 async def cancel_job(job_id: str):
     job = engine.jobs.get(job_id)
     if not job:
-        raise HTTPException(404, "Trabajo no encontrado")
+        record = db.get_job(job_id)
+        if not record:
+            raise HTTPException(404, "Trabajo no encontrado")
+        if record["status"] == "running":
+            db.set_job_status(job_id, "interrupted", "Cancelado sin proceso activo")
+        return {"ok": True, "cancelled": False, "persisted": True}
     cancelled = engine.cancel_job(job_id)
     return {"ok": True, "cancelled": cancelled}
 
@@ -320,17 +709,20 @@ async def cancel_job(job_id: str):
 @app.post("/api/cases/{case_id}/image")
 async def upload_image(case_id: int, file: UploadFile = File(...)):
     _case(case_id)
-    data = await file.read()
-    if len(data) > 40 * 1024 * 1024:
-        raise HTTPException(413, "Imagen demasiado grande (máx. 40 MB)")
+    data = await file.read(40 * 1024 * 1024 + 1)
     try:
-        info = analyze_image(data, file.filename or "imagen")
+        validate_upload(data, file.filename or "imagen", kind="image", max_bytes=40 * 1024 * 1024)
+    except UploadRejected as exc:
+        raise HTTPException(413 if "grande" in str(exc) else 400, str(exc)) from exc
+    try:
+        info = analyze_image(data, sanitize_filename(file.filename or "imagen"))
     except Exception as e:  # noqa: BLE001
         raise HTTPException(400, f"No se pudo leer la imagen: {e}") from e
     info["_fuentes"] = ["Metadatos EXIF"]
     with db.batch():
         img, _ = db.upsert_entity(case_id, "image", info["SHA256"], info, root=True)
         h, _ = db.upsert_entity(case_id, "hash", info["SHA256"], {"_fuentes": ["Metadatos EXIF"]})
+        record_entity_finding(case_id, img, "image_upload", "Archivo analizado (EXIF)", confidence=0.9)
         db.add_edge(case_id, img["id"], h["id"], "sha256", "exif")
         if "_lat" in info:
             lat, lon = info["_lat"], info["_lon"]
@@ -370,6 +762,10 @@ async def import_case(file: UploadFile = File(...)):
     raw = await file.read(MAX_IMPORT_BYTES + 1)
     if len(raw) > MAX_IMPORT_BYTES:
         raise HTTPException(413, "Archivo demasiado grande (máx. 25 MB)")
+    try:
+        validate_upload(raw, file.filename or "caso.json", kind="any", max_bytes=MAX_IMPORT_BYTES)
+    except UploadRejected as exc:
+        raise HTTPException(400, str(exc)) from exc
     try:
         data = json.loads(raw)
     except ValueError as e:
@@ -436,12 +832,47 @@ async def import_case(file: UploadFile = File(...)):
     return case
 
 
+@app.post("/api/system/backup")
+def create_backup(body: BackupIn):
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    name = sanitize_filename(body.name, "") or f"osintfsocietyhunter-{stamp}"
+    if not name.endswith(".db"):
+        name += ".db"
+    path = DATA_DIR / "backups" / name
+    result = db.backup_to(path)
+    return {"ok": True, "path": result, "bytes": Path(result).stat().st_size if Path(result).exists() else 0}
+
+
+@app.post("/api/system/maintenance")
+def maintenance():
+    db.checkpoint()
+    return {"ok": True, "tables": db.table_counts()}
+
+
+@app.post("/api/system/cache/clear")
+def clear_cache():
+    return {"ok": True, "cleared": {"http": http_cache.invalidate(), "dns": dns_cache.invalidate()}}
+
+
+@app.post("/api/system/circuit-breakers/reset")
+def reset_breakers(name: str | None = Query(default=None, max_length=100)):
+    breakers.reset(name or None)
+    return {"ok": True, "circuit_breakers": breakers.snapshot()}
+
+
 @app.get("/")
 def index():
     html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
-    for asset in ("app.js", "style.css", "i18n.js", "i18n-en.js"):
-        version = int((WEB_DIR / asset).stat().st_mtime)
-        html = html.replace(f'"{asset}"', f'"{asset}?v={version}"')
+    assets = ["app.js", "style.css", "i18n.js", "i18n-en.js"]
+    if (WEB_DIR / "platform.js").exists():
+        assets.append("platform.js")
+    if (WEB_DIR / "platform.css").exists():
+        assets.append("platform.css")
+    for asset in assets:
+        path = WEB_DIR / asset
+        if path.exists():
+            version = int(path.stat().st_mtime)
+            html = html.replace(f'"{asset}"', f'"{asset}?v={version}"')
     meta_tag = f'  <meta name="osint-token" content="{SESSION_TOKEN}">\n</head>'
     html = html.replace("</head>", meta_tag, 1)
     resp = Response(html, media_type="text/html", headers={"Cache-Control": "no-cache"})
@@ -449,14 +880,60 @@ def index():
     return resp
 
 
+@app.exception_handler(UnsafeURLError)
+async def unsafe_url_handler(request: Request, exc: UnsafeURLError):
+    return JSONResponse(
+        {"detail": str(exc), "request_id": getattr(request.state, "request_id", "")},
+        status_code=400,
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    request_id = getattr(request.state, "request_id", "")
+    log.exception("Unhandled error [%s] %s %s", request_id, request.method, request.url.path)
+    return JSONResponse(
+        {"detail": "Error interno controlado", "request_id": request_id},
+        status_code=500,
+        headers={"X-Request-ID": request_id},
+    )
+
+
 @app.middleware("http")
-async def revalidate_static(request: Request, call_next):
+async def security_middleware(request: Request, call_next):
+    request_id = request.headers.get("x-request-id") or uuid.uuid4().hex[:16]
+    request.state.request_id = request_id
+    client = request.client.host if request.client else "local"
+
     if request.url.path.startswith("/api/") and request.method in STATE_CHANGING_METHODS:
+        if not rate_limiter.allow(client):
+            return JSONResponse(
+                {"detail": "Demasiadas peticiones. Inténtalo de nuevo en unos segundos.", "request_id": request_id},
+                status_code=429,
+                headers={"Retry-After": str(rate_limiter.retry_after()), "X-Request-ID": request_id},
+            )
         token = request.headers.get("x-osint-token") or ""
         if not token or not secrets.compare_digest(token, SESSION_TOKEN):
-            return JSONResponse({"detail": "Token de sesión no válido o ausente"}, status_code=403)
+            return JSONResponse(
+                {"detail": "Token de sesión no válido o ausente", "request_id": request_id},
+                status_code=403, headers={"X-Request-ID": request_id},
+            )
+
     response = await call_next(request)
-    if not request.url.path.startswith(("/api/", "/vendor/")):
+    response.headers["X-Request-ID"] = request_id
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=(), payment=()"
+    response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; "
+        "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    )
+    if request.url.path.startswith("/api/"):
+        response.headers.setdefault("Cache-Control", "no-store")
+    elif not request.url.path.startswith(("/api/", "/vendor/")):
         response.headers.setdefault("Cache-Control", "no-cache")
     return response
 
