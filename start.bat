@@ -1,11 +1,11 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title OsintHunter
+title OsintFsocietyHunter
 set PYTHONUTF8=1
 
 if not exist ".venv\Scripts\python.exe" (
-    echo [OsintHunter] Creando entorno virtual...
+    echo [OsintFsocietyHunter] Creando entorno virtual...
     py -3 -m venv .venv 2>nul || python -m venv .venv
     if errorlevel 1 (
         echo No se encontro Python 3. Instalalo desde https://www.python.org/downloads/
@@ -14,7 +14,7 @@ if not exist ".venv\Scripts\python.exe" (
     )
 )
 
-echo [OsintHunter] Comprobando dependencias...
+echo [OsintFsocietyHunter] Comprobando dependencias...
 ".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -q -r requirements.txt
 if errorlevel 1 (
     echo Error instalando dependencias.

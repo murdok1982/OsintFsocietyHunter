@@ -3,15 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OsintHunter</title>
+  <title>OsintFsocietyHunter — Advanced Intelligence Platform</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <meta name="theme-color" content="#0a0806">
+  <meta name="theme-color" content="#080D16">
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="platform.css">
 </head>
-<body>
+<body data-view="dashboard">
 <header class="topbar">
-  <div class="brand"><img class="logo" src="favicon.svg" alt=""><span>OSINT</span><b>HUNTER</b></div>
+  <div class="brand"><img class="logo" src="logo.svg" alt="OsintFsocietyHunter"><span>OSINT</span><b>FSOCIETY</b><i>HUNTER</i><em class="brand-sub">ADVANCED INTELLIGENCE PLATFORM</em></div>
   <div class="case-bar">
     <select id="caseSelect" title="Caso abierto"></select>
     <button id="newCaseBtn" class="ghost">+ Nuevo caso</button>
@@ -19,16 +20,41 @@
     <button id="deleteCaseBtn" class="ghost icon danger" title="Eliminar caso">✕</button>
   </div>
   <div class="top-actions">
-    <button id="cmdBtn" class="ghost small" title="Paleta de comandos (Ctrl+K)">⌘ Ctrl+K</button>
+    <button id="cmdBtn" class="ghost small" title="Paleta de comandos (Ctrl+K)">⌘</button>
     <button id="helpBtn" class="ghost icon" title="Atajos de teclado (?)">?</button>
-    <button id="importBtn" class="ghost" title="Importar un caso desde un archivo JSON">Importar caso</button>
+    <button id="importBtn" class="ghost" title="Importar un caso desde un archivo JSON">Importar</button>
     <input type="file" id="importFile" accept=".json" hidden>
     <button id="langBtn" class="ghost" data-notr title="Idioma / Language"></button>
-    <button id="settingsBtn" title="Configurar opciones, IA y claves API">Ajustes y claves API</button>
+    <button id="settingsBtn" title="Configurar opciones, IA y claves API">Ajustes</button>
   </div>
 </header>
 
 <main class="layout">
+  <nav class="rail" id="rail" aria-label="Navegación principal de la plataforma">
+    <div class="rail-brand" title="OsintFsocietyHunter">OFH</div>
+    <div class="rail-group">Operaciones</div>
+    <button type="button" class="rail-item" data-view="dashboard" aria-current="page" title="Panel de inteligencia"><span class="ico" aria-hidden="true">◈</span><span class="lbl">Panel</span></button>
+    <button type="button" class="rail-item" data-view="graph" title="Grafo de relaciones"><span class="ico" aria-hidden="true">⬡</span><span class="lbl">Grafo</span></button>
+    <button type="button" class="rail-item" data-view="list" title="Entidades del caso"><span class="ico" aria-hidden="true">▤</span><span class="lbl">Entidades</span></button>
+    <button type="button" class="rail-item" data-view="map" title="Inteligencia geoespacial"><span class="ico" aria-hidden="true">⌖</span><span class="lbl">GeoINT</span></button>
+    <button type="button" class="rail-item" data-view="timeline" title="Cronología"><span class="ico" aria-hidden="true">◷</span><span class="lbl">Tiempo</span></button>
+    <div class="rail-group">Inteligencia</div>
+    <button type="button" class="rail-item" data-view="evidence" title="Cadena de custodia de evidencias"><span class="ico" aria-hidden="true">▣</span><span class="lbl">Evidencias</span></button>
+    <button type="button" class="rail-item" data-view="intelligence" title="Correlación e hipótesis"><span class="ico" aria-hidden="true">✦</span><span class="lbl">Correlación</span></button>
+    <button type="button" class="rail-item" data-view="ai" title="Consola de IA local"><span class="ico" aria-hidden="true">◎</span><span class="lbl">IA local</span></button>
+    <button type="button" class="rail-item" data-view="reports" title="Informes profesionales"><span class="ico" aria-hidden="true">▥</span><span class="lbl">Informes</span></button>
+    <div class="rail-group">Recopilación</div>
+    <button type="button" class="rail-item rail-preset" data-preset="username" title="Username intelligence"><span class="ico" aria-hidden="true">@</span><span class="lbl">Usuario</span></button>
+    <button type="button" class="rail-item rail-preset" data-preset="email" title="Email intelligence"><span class="ico" aria-hidden="true">✉</span><span class="lbl">Email</span></button>
+    <button type="button" class="rail-item rail-preset" data-preset="domain" title="Domain intelligence"><span class="ico" aria-hidden="true">◇</span><span class="lbl">Dominio</span></button>
+    <button type="button" class="rail-item rail-preset" data-preset="ip" title="Infrastructure intelligence"><span class="ico" aria-hidden="true">▧</span><span class="lbl">Infra</span></button>
+    <button type="button" class="rail-item rail-preset" data-preset="person" title="SOCMINT / personas"><span class="ico" aria-hidden="true">☰</span><span class="lbl">Social</span></button>
+    <button type="button" class="rail-item rail-preset" data-preset="hash" title="Threat intelligence"><span class="ico" aria-hidden="true">⚠</span><span class="lbl">Threat</span></button>
+    <button type="button" class="rail-item" data-action="upload" title="Análisis documental"><span class="ico" aria-hidden="true">▩</span><span class="lbl">Documentos</span></button>
+    <div class="rail-group">Sistema</div>
+    <button type="button" class="rail-item" data-view="sources" title="Source manager"><span class="ico" aria-hidden="true">▦</span><span class="lbl">Fuentes</span></button>
+    <button type="button" class="rail-item" data-action="settings" title="Ajustes y claves"><span class="ico" aria-hidden="true">⚙</span><span class="lbl">Ajustes</span></button>
+  </nav>
   <aside class="left">
     <form id="searchForm" class="card">
       <div class="card-title">Nueva búsqueda</div>
@@ -139,6 +165,178 @@
     <div id="notesView" class="view hidden">
       <textarea id="notesArea" placeholder="Notas del caso (se guardan solas)…"></textarea>
     </div>
+
+    <div id="dashboardView" class="view platform-view hidden" data-notr>
+      <div class="platform-scroll">
+        <header class="view-head">
+          <div>
+            <p class="eyebrow">VISIÓN DE INTELIGENCIA</p>
+            <h1>Panel de inteligencia</h1>
+            <p class="view-sub">Estado operativo real del caso abierto: entidades, evidencias, fuentes y motores.</p>
+          </div>
+          <div class="view-actions">
+            <button type="button" class="ghost small" data-platform-refresh>Actualizar</button>
+            <button type="button" class="small" data-go="graph">Abrir grafo</button>
+          </div>
+        </header>
+        <form id="dashSearch" class="quick-search">
+          <input id="dashSearchInput" autocomplete="off" spellcheck="false" placeholder="Investiga un usuario, email, dominio, IP, nombre, URL o hash…">
+          <select id="dashSearchType" title="Tipo de entidad"><option value="">Tipo automático</option></select>
+          <button class="primary" type="submit">Investigar</button>
+        </form>
+        <div id="dashError" class="error-banner hidden" role="alert"></div>
+        <div id="dashSkeleton" class="skeleton-grid" aria-hidden="true">
+          <div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div>
+          <div class="sk-panel"></div><div class="sk-panel"></div>
+        </div>
+        <div id="dashContent" class="hidden">
+          <div id="dashMetrics" class="metric-grid"></div>
+          <div class="split-grid">
+            <section class="panel">
+              <div class="panel-head"><h2>Actividad reciente</h2><span class="muted small">en vivo</span></div>
+              <div id="dashActivity" class="feed"></div>
+            </section>
+            <section class="panel">
+              <div class="panel-head"><h2>Motores y fuentes</h2><span id="dashHealthBadge" class="status-pill"></span></div>
+              <div id="dashEngines" class="engine-list"></div>
+            </section>
+          </div>
+          <div class="split-grid">
+            <section class="panel">
+              <div class="panel-head"><h2>Objetivos del caso</h2><span class="muted small" id="dashRootCount"></span></div>
+              <div id="dashRoots" class="root-list"></div>
+            </section>
+            <section class="panel">
+              <div class="panel-head"><h2>Distribución de entidades</h2></div>
+              <div id="dashTypes" class="bar-list"></div>
+            </section>
+          </div>
+          <p class="policy-note">Todos los indicadores proceden de la base de datos del caso. Una coincidencia no confirma una identidad; la verificación es humana.</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="evidenceView" class="view platform-view hidden" data-notr>
+      <div class="platform-scroll">
+        <header class="view-head">
+          <div>
+            <p class="eyebrow">MESA DE EVIDENCIAS</p>
+            <h1>Evidencias y cadena de custodia</h1>
+            <p class="view-sub">Originales append-only con SHA-256, procedencia, fecha de recopilación y estado de verificación.</p>
+          </div>
+          <div class="view-actions">
+            <button type="button" class="small" id="evAddBtn">Añadir evidencia</button>
+            <button type="button" class="ghost small" id="evExportBtn">Exportar CSV</button>
+          </div>
+        </header>
+        <div class="toolbar">
+          <input id="evSearch" placeholder="Buscar en contenido, fuente o notas (FTS5)…">
+          <select id="evFilter">
+            <option value="">Todas las verificaciones</option>
+            <option value="unverified">Sin verificar</option>
+            <option value="verified">Verificadas</option>
+            <option value="disputed">Disputadas</option>
+            <option value="inferred">Inferidas</option>
+          </select>
+          <button type="button" class="ghost small" id="evRefresh">Actualizar</button>
+        </div>
+        <div id="evStats" class="chip-row"></div>
+        <div id="evError" class="error-banner hidden" role="alert"></div>
+        <div id="evSkeleton" class="skeleton-grid"><div class="sk-panel"></div></div>
+        <div id="evContent" class="panel table-wrap hidden">
+          <table id="evTable" class="data-table"><thead><tr><th>ID</th><th>Fuente / método</th><th>Entidad</th><th>Verificación</th><th>Confianza</th><th>Recopilada</th><th></th></tr></thead><tbody></tbody></table>
+          <div id="evEmpty" class="empty-inline hidden"><p>No hay evidencias para este filtro.</p><button type="button" class="small" id="evEmptyAdd">Registrar la primera evidencia</button></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="intelligenceView" class="view platform-view hidden" data-notr>
+      <div class="platform-scroll">
+        <header class="view-head">
+          <div>
+            <p class="eyebrow">MOTOR DE CORRELACIÓN</p>
+            <h1>Correlación e hipótesis</h1>
+            <p class="view-sub">Relaciones explicables, comunidades, centralidad y anomalías. Toda coincidencia es candidata.</p>
+          </div>
+          <div class="view-actions"><button type="button" class="ghost small" data-platform-refresh>Recalcular</button></div>
+        </header>
+        <div id="intelError" class="error-banner hidden" role="alert"></div>
+        <div id="intelSkeleton" class="skeleton-grid"><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div><div class="sk-panel"></div></div>
+        <div id="intelContent" class="hidden">
+          <div id="intelMetrics" class="metric-grid"></div>
+          <div class="split-grid">
+            <section class="panel"><div class="panel-head"><h2>Nodos centrales</h2></div><div id="intelCentral" class="node-list"></div></section>
+            <section class="panel"><div class="panel-head"><h2>Comunidades</h2></div><div id="intelCommunities" class="community-list"></div></section>
+          </div>
+          <section class="panel"><div class="panel-head"><h2>Relaciones candidatas</h2><span class="muted small" id="intelRelCount"></span></div><div id="intelRelations" class="relation-list"></div></section>
+          <section class="panel"><div class="panel-head"><h2>Hipótesis y contradicciones</h2></div><div id="intelHypotheses" class="hypothesis-list"></div></section>
+          <section class="panel"><div class="panel-head"><h2>Anomalías</h2></div><div id="intelAnomalies" class="anomaly-list"></div></section>
+          <p class="policy-note">Ninguna relación se eleva a identidad confirmada de forma automática. La puntuación es explicable y no probabilística.</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="aiView" class="view platform-view hidden" data-notr>
+      <div class="platform-scroll">
+        <header class="view-head">
+          <div>
+            <p class="eyebrow">ORQUESTADOR DE IA LOCAL</p>
+            <h1>Consola de IA local</h1>
+            <p class="view-sub">Agentes opcionales con RAG sobre evidencias. La IA no confirma identidades ni ejecuta acciones.</p>
+          </div>
+          <span id="aiStatusPill" class="status-pill"></span>
+        </header>
+        <div id="aiNotice" class="notice"></div>
+        <div class="panel ai-console">
+          <div class="toolbar">
+            <select id="aiAgent" aria-label="Agente de IA"></select>
+            <button type="button" class="ghost small" id="aiRefresh">Refrescar agentes</button>
+          </div>
+          <textarea id="aiQuestion" rows="4" placeholder="Pregunta al agente: ¿qué contradicciones hay en la identidad? ¿qué falta por verificar?"></textarea>
+          <div class="toolbar right"><button type="button" class="primary" id="aiRun">Analizar con evidencia</button></div>
+        </div>
+        <div id="aiError" class="error-banner hidden" role="alert"></div>
+        <div id="aiLoading" class="skeleton-grid hidden"><div class="sk-panel"></div></div>
+        <div id="aiResult" class="hidden"></div>
+      </div>
+    </div>
+
+    <div id="reportsView" class="view platform-view hidden" data-notr>
+      <div class="platform-scroll">
+        <header class="view-head">
+          <div>
+            <p class="eyebrow">INFORMES DE INTELIGENCIA</p>
+            <h1>Informes profesionales</h1>
+            <p class="view-sub">PDF, HTML, JSON, CSV y Markdown con metodología, evidencias, hipótesis y limitaciones.</p>
+          </div>
+        </header>
+        <div class="panel report-builder">
+          <label>Tipo de informe<select id="reportType"></select></label>
+          <label>Formato<select id="reportFormat"><option value="html">HTML</option><option value="pdf">PDF</option><option value="md">Markdown</option><option value="json">JSON</option><option value="csv">CSV</option></select></label>
+          <button type="button" class="primary" id="reportGenerate">Generar y descargar</button>
+          <button type="button" class="ghost" id="reportPreviewBtn">Vista previa</button>
+        </div>
+        <div id="reportError" class="error-banner hidden" role="alert"></div>
+        <div id="reportPreview" class="panel report-preview"><p class="muted">Genera una vista previa o descarga el informe del caso abierto.</p></div>
+      </div>
+    </div>
+
+    <div id="sourcesView" class="view platform-view hidden" data-notr>
+      <div class="platform-scroll">
+        <header class="view-head">
+          <div>
+            <p class="eyebrow">GESTOR DE FUENTES</p>
+            <h1>Fuentes y adaptadores</h1>
+            <p class="view-sub">Catálogo normalizado con categoría, capacidades, claves, límites y estado de circuit breaker.</p>
+          </div>
+          <div class="view-actions"><button type="button" class="ghost small" data-platform-refresh>Actualizar</button></div>
+        </header>
+        <div id="srcError" class="error-banner hidden" role="alert"></div>
+        <div class="toolbar"><input id="srcSearch" placeholder="Filtrar fuentes por nombre, categoría o capacidad…"><span id="srcCount" class="muted small"></span></div>
+        <div id="srcSkeleton" class="skeleton-grid"><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div></div>
+        <div id="srcGrid" class="adapter-grid hidden"></div>
+      </div>
+    </div>
   </section>
 
   <aside class="right" id="details">
@@ -161,6 +359,8 @@
       </label>
       <label class="check"><input type="checkbox" name="sherlock_db"> Usar la base ampliada de Sherlock (400+ sitios)</label>
       <label class="check"><input type="checkbox" name="include_nsfw"> Incluir sitios para adultos en el barrido</label>
+      <label class="check"><input type="checkbox" name="external_tools"> Usar herramientas externas opcionales (ExifTool, Subfinder/Amass, Tesseract)</label>
+      <label class="check"><input type="checkbox" name="ocr_images"> Aplicar OCR a imágenes analizadas (requiere Tesseract)</label>
     </div>
     <h3>Inteligencia artificial</h3>
     <p class="muted small">Opcional, para «Verificar con IA». Funciona con cualquier proveedor compatible con OpenAI.
@@ -239,6 +439,29 @@
   </form>
 </dialog>
 
+<dialog id="evDlg" class="platform-dlg">
+  <form method="dialog" id="evForm">
+    <h2>Registrar evidencia manual</h2>
+    <p class="muted small">Se guardará un snapshot original con SHA-256 y no se sobrescribirá.</p>
+    <div class="form-grid">
+      <label>Fuente <input name="source" required maxlength="200" placeholder="Ej. Página pública, entrevista, captura"></label>
+      <label>Método <input name="method" maxlength="100" value="manual"></label>
+      <label>URL (opcional) <input name="url" maxlength="2048" placeholder="https://…"></label>
+      <label>Entidad relacionada <input name="entity_id" maxlength="4096" placeholder="username:ejemplo"></label>
+      <label>Confianza (0–1) <input name="confidence" type="number" min="0" max="1" step="0.05" value="0.5"></label>
+      <label>Verificación
+        <select name="verification"><option value="unverified">Sin verificar</option><option value="verified">Verificada</option><option value="disputed">Disputada</option><option value="inferred">Inferida</option></select>
+      </label>
+    </div>
+    <label>Contenido original <textarea name="content" rows="7" required placeholder="Texto, JSON o referencia que se conservará como evidencia original…"></textarea></label>
+    <label>Notas <input name="notes" maxlength="10000" placeholder="Observaciones"></label>
+    <div class="dlg-actions">
+      <button value="cancel" class="ghost">Cancelar</button>
+      <button value="save" class="primary" type="submit">Guardar evidencia</button>
+    </div>
+  </form>
+</dialog>
+
 <div id="toastStack" class="toast-stack" aria-live="polite"></div>
 <div id="toast" class="toast"></div>
 
@@ -250,5 +473,6 @@
 <script src="i18n.js"></script>
 <script src="i18n-en.js"></script>
 <script src="app.js"></script>
+<script src="platform.js"></script>
 </body>
 </html>

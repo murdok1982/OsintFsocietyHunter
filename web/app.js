@@ -298,8 +298,8 @@ function renderEmptyState() {
   if (!S.cases.length) {
     box.innerHTML = `
       <div class="empty-box">
-        <img class="empty-logo" src="favicon.svg" alt="">
-        <h2>Bienvenido a OsintHunter</h2>
+        <img class="empty-logo" src="logo.svg" alt="">
+        <h2>Bienvenido a OsintFsocietyHunter</h2>
         <p>Investigación OSINT de escritorio 100 % local. Correlaciona alias, emails, teléfonos, nombres, RUT, patentes, dominios, IPs y carteras cripto en un grafo interactivo con confianza explicable.</p>
         <div class="small muted">Prueba con un ejemplo o escribe tu objetivo a la izquierda:</div>
         <div class="example-chips">
@@ -312,13 +312,13 @@ function renderEmptyState() {
           <button type="button" class="ghost small" data-empty-act="import-case">Importar caso JSON</button>
         </div>
         <div class="welcome-notice">
-          <b>Uso responsable:</b> OsintHunter consulta únicamente fuentes públicas abiertas desde tu propio equipo. Úsalo con fines legítimos (auditoría propia, seguridad autorizada, periodismo o investigación académica).
+          <b>Uso responsable:</b> OsintFsocietyHunter consulta únicamente fuentes públicas abiertas desde tu propio equipo. Úsalo con fines legítimos (auditoría propia, seguridad autorizada, periodismo o investigación académica).
         </div>
       </div>`;
   } else {
     box.innerHTML = `
       <div class="empty-box">
-        <img class="empty-logo" src="favicon.svg" alt="">
+        <img class="empty-logo" src="logo.svg" alt="">
         <h2>Empieza la cacería</h2>
         <p>Escribe un usuario, email, teléfono, nombre completo, RUT, patente, dominio, IP, URL, hash o cartera de criptomonedas. El tipo se detecta solo.</p>
         <p class="muted small">Haz clic en un nodo para ver sus datos, doble clic para investigarlo, y pulsa <kbd class="kbd">Ctrl+K</kbd> para abrir la paleta de comandos.</p>
@@ -423,6 +423,7 @@ async function openCase(id) {
   applyGrouping();
   renderAll();
   runLayout(true, true);
+  document.dispatchEvent(new CustomEvent("osint:case", { detail: { caseId: S.caseId } }));
 }
 
 function renderAll() {
@@ -452,6 +453,7 @@ function refreshView() {
   if (S.tab === "list") renderList();
   if (S.tab === "map") renderMap();
   if (S.tab === "timeline") renderTimeline();
+  document.dispatchEvent(new CustomEvent("osint:refresh", { detail: { tab: S.tab } }));
 }
 const refreshViewSoon = debounce(refreshView, 400);
 
@@ -685,6 +687,7 @@ function handleEvent(ev) {
       break;
     }
   }
+  window.dispatchEvent(new CustomEvent("osint:data", { detail: { type: ev.type } }));
 }
 
 // ---------------------------------------------------------------- panel de fuentes
@@ -1699,6 +1702,12 @@ document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () 
   S.tab = b.dataset.tab;
   document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === b));
   for (const v of ["graph", "list", "map", "timeline", "notes"]) $(`#${v}View`).classList.toggle("hidden", S.tab !== v);
+  document.querySelectorAll(".platform-view").forEach((v) => v.classList.add("hidden"));
+  document.body.classList.remove("platform-focus");
+  document.querySelectorAll(".rail-item[data-view]").forEach((x) => {
+    const legacy = ["graph", "list", "map", "timeline"].includes(x.dataset.view);
+    if (legacy) x.setAttribute("aria-current", x.dataset.view === S.tab ? "page" : "false");
+  });
   if (S.tab === "graph") cy.resize();
   refreshView();
 }));
@@ -1996,7 +2005,7 @@ ${img ? `<h2 style="break-before: page">Grafo del caso</h2><img class="graph" sr
 
 ${discarded.length ? `<h2>Descartadas por el analista <span class="muted">(${discarded.length})</span></h2><p class="small muted">${discarded.map((d) => esc(d.label)).join(" · ")}</p>` : ""}
 <h2>Fuentes consultadas</h2><p class="small muted">${sources.map(esc).join(" · ") || "—"}</p>
-<p class="small muted">Informe generado con OsintHunter a partir de fuentes abiertas. La confianza de cada cuenta es una estimación automática; las marcadas «Confirmada» fueron verificadas por el analista.</p>
+<p class="small muted">Informe generado con OsintFsocietyHunter a partir de fuentes abiertas. La confianza de cada cuenta es una estimación automática; las marcadas «Confirmada» fueron verificadas por el analista.</p>
 </div></body></html>`;
 }
 
@@ -2042,6 +2051,8 @@ async function openSettings() {
   f.max_pivot_entities.value = s.max_pivot_entities;
   f.sherlock_db.checked = !!s.sherlock_db;
   f.include_nsfw.checked = !!s.include_nsfw;
+  f.external_tools.checked = !!s.external_tools;
+  f.ocr_images.checked = !!s.ocr_images;
   f.ai_base_url.value = s.ai_base_url || "";
   f.ai_model.value = s.ai_model || "";
   syncAiPreset();
@@ -2093,6 +2104,8 @@ $("#saveSettingsBtn").addEventListener("click", async (ev) => {
       max_pivot_entities: Number(f.max_pivot_entities.value) || 25,
       sherlock_db: f.sherlock_db.checked,
       include_nsfw: f.include_nsfw.checked,
+      external_tools: f.external_tools.checked,
+      ocr_images: f.ocr_images.checked,
       ai_base_url: f.ai_base_url.value.trim(),
       ai_model: f.ai_model.value.trim(),
       api_keys,

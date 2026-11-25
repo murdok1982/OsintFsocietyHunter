@@ -1,7 +1,13 @@
 .venv/
+.venv-build/
 build/
 dist/
-*.spec
 data/
 __pycache__/
 *.pyc
+*.pyo
+.pytest_cache/
+.coverage
+htmlcov/
+diagnostics.json
+OsintHunter_Design_Assets/

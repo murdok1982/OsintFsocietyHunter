@@ -95,6 +95,8 @@ const I18N_EN = {
     "Máximo de entidades en el pivotado automático": "Maximum entities in automatic pivoting",
     "Usar la base ampliada de Sherlock (400+ sitios)": "Use the extended Sherlock database (400+ sites)",
     "Incluir sitios para adultos en el barrido": "Include adult sites in the sweep",
+    "Usar herramientas externas opcionales (ExifTool, Subfinder/Amass, Tesseract)": "Use optional external tools (ExifTool, Subfinder/Amass, Tesseract)",
+    "Aplicar OCR a imágenes analizadas (requiere Tesseract)": "Apply OCR to analyzed images (requires Tesseract)",
     "Inteligencia artificial": "Artificial intelligence",
     "Opcional, para «Verificar con IA». Funciona con cualquier proveedor compatible con OpenAI. Ollama corre en tu PC sin clave; Groq y Gemini tienen capa gratuita (pon su clave en «Clave del proveedor de IA», abajo).":
       "Optional, for “Verify with AI”. Works with any OpenAI-compatible provider. Ollama runs on your PC without a key; Groq and Gemini have a free tier (put their key in “AI provider key”, below).",
@@ -326,8 +328,8 @@ const I18N_EN = {
     "Grafo del caso": "Case graph",
     "Descartadas por el analista": "Discarded by the analyst",
     "y {} más.": "and {} more.",
-    "Informe generado con OsintHunter a partir de fuentes abiertas. La confianza de cada cuenta es una estimación automática; las marcadas «Confirmada» fueron verificadas por el analista.":
-      "Report generated with OsintHunter from open sources. Each account's confidence is an automatic estimate; those marked “Confirmed” were verified by the analyst.",
+    "Informe generado con OsintFsocietyHunter a partir de fuentes abiertas. La confianza de cada cuenta es una estimación automática; las marcadas «Confirmada» fueron verificadas por el analista.":
+      "Report generated with OsintFsocietyHunter from open sources. Each account's confidence is an automatic estimate; those marked “Confirmed” were verified by the analyst.",
     "Informe descargado: ábrelo y pulsa «Guardar como PDF / Imprimir»": "Report downloaded: open it and press “Save as PDF / Print”",
     "El navegador bloqueó la ventana del informe: permite las ventanas emergentes": "The browser blocked the report window: allow pop-ups",
     "Personas": "People",
@@ -881,15 +883,15 @@ const I18N_EN = {
     "Cronología vacía": "Empty timeline",
     "Investiga un usuario, email o dominio para extraer automáticamente fechas de registro, commits, certificados, capturas de Wayback y brechas.":
       "Investigate a username, email or domain to automatically extract registration dates, commits, certificates, Wayback captures and breaches.",
-    "Bienvenido a OsintHunter": "Welcome to OsintHunter",
+    "Bienvenido a OsintFsocietyHunter": "Welcome to OsintFsocietyHunter",
     "Investigación OSINT de escritorio 100 % local. Correlaciona alias, emails, teléfonos, nombres, RUT, patentes, dominios, IPs y carteras cripto en un grafo interactivo con confianza explicable.":
       "100% local desktop OSINT investigation. Correlate aliases, emails, phones, names, RUT, license plates, domains, IPs and crypto wallets in an interactive graph with explainable confidence.",
     "Prueba con un ejemplo o escribe tu objetivo a la izquierda:": "Try an example or type your target on the left:",
     "Empezar investigación": "Start investigation",
     "Importar caso JSON": "Import JSON case",
     "Uso responsable:": "Responsible use:",
-    "OsintHunter consulta únicamente fuentes públicas abiertas desde tu propio equipo. Úsalo con fines legítimos (auditoría propia, seguridad autorizada, periodismo o investigación académica).":
-      "OsintHunter queries only public open sources from your own computer. Use it for legitimate purposes (self-audit, authorized security, journalism or academic research).",
+    "OsintFsocietyHunter consulta únicamente fuentes públicas abiertas desde tu propio equipo. Úsalo con fines legítimos (auditoría propia, seguridad autorizada, periodismo o investigación académica).":
+      "OsintFsocietyHunter queries only public open sources from your own computer. Use it for legitimate purposes (self-audit, authorized security, journalism or academic research).",
     "Haz clic en un nodo para ver sus datos, doble clic para investigarlo, y pulsa": "Click a node to see its data, double-click to investigate it, and press",
     "para abrir la paleta de comandos.": "to open the command palette.",
     "Nueva búsqueda (/)": "New search (/)",
