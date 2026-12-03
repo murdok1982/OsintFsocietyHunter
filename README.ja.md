@@ -1,63 +1,56 @@
-<div align="center">
+# OsintFsocietyHunter 3.0
 
-<img src="docs/banner.svg" alt="OsintFsocietyHunter" width="100%">
+**Advanced Intelligence & Evidence Platform** — 公開データを、構造化され・証拠に紐づき・説明可能な
+インテリジェンスへ変換するローカルファーストの OSINT / SOCMINT / GEOINT / CTI ワークステーションです。
 
-[🇬🇧 English](README.md) · [🇪🇸 Español](README.es.md) · **🇯🇵 日本語**
+> **EVIDENCE FIRST · PRIVACY FIRST · LOCAL FIRST · EXPLAINABLE INTELLIGENCE**
+>
+> 必須のクラウドサービスなし。テレメトリなし。シミュレーション結果なし。AI なしでも動作します。
 
-# OsintFsocietyHunter — Advanced Intelligence Platform
+[English](README.md) · [Español](README.es.md) · [Architecture](ARCHITECTURE.md) · [Security](SECURITY.md)
 
-**DISCOVER · CORRELATE · VERIFY · UNDERSTAND**
+## 3.0 の主な機能
 
-ローカルで動作するモジュール型 OSINT ワークステーション。公開情報を、構造化・検証可能・説明可能なインテリジェンスに変換します。有料 API は必須ではありません。
-
-</div>
-
----
-
-## 主な機能
-
-- **調査ワークスペース** — ケース、エンティティ、関係グラフ、ノート、信頼度スコア。
-- **OSINT 収集** — ユーザー名、メール、電話、人物、ドメイン、IP、URL、文書、画像、暗号資産、チリ公開記録、脅威インテリジェンス。
-- **証拠管理** — UUID、SHA-256、出典、収集日時、検証状態を備えた追記型エビデンス。
-- **相関エンジン** — 別名類似性、共有インフラ、コミュニティ、中心性、異常、仮説と矛盾。身元を自動確認しません。
-- **GEOINT / タイムライン** — 精度と出典を保持した GeoJSON、イベント日・公開日・収集日の分離。
-- **ローカル AI（任意）** — Ollama / OpenAI 互換エンドポイント、10 エージェント、証拠に基づく RAG、プロンプトインジェクション対策。
-- **レポート** — PDF / HTML / Markdown / JSON / CSV。
+- 49 アダプターの実状態と、説明可能な信頼性スコア
+- エンティティ候補・同姓同名リスク・人間によるレビュー
+- 時間的インテリジェンス（有効期間、スナップショット、リプレイ）
+- グラフ分析（コミュニティ、PageRank、中心性、経路、時間グラフ）
+- GEOINT の精度レベル・座標削減・仮名化
+- CTI（IOC、TLP、STIX 2.1、MITRE ATT&CK、MISP ペイロード）
+- 隔離された文書パーサー（実行ファイル・マクロ・ZIP bomb・XXE を拒否）
+- 署名付きチェックポイントによる証拠の完全性
+- 16 エージェントのローカル AI オーケストレーター（予算・引用検証・インジェクション対策）
+- ローカル RAG、21 セクションのレポート、プライバシー治理、評価ラボ
+- 12 のワークベンチを備えた Command Center UI
 
 ## クイックスタート
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python -m app
 ```
 
-Windows は `start.bat`、Linux/macOS は `./start.sh`。実行後 `http://127.0.0.1:8787` を開きます。
-
-### 実行ファイルのビルド
-
-```bat
-build_exe.bat
-```
+**http://127.0.0.1:8787** を開きます。サーバーはループバックのみにバインドされます。
 
 ```bash
-bash scripts/build_linux.sh
-bash scripts/build_macos.sh
+pip install -r requirements-dev.txt
+python -m compileall app
+pytest -q
 ```
 
-## セキュリティとプライバシー
+このリリースの結果: **156 passed**。
 
-- `127.0.0.1` のみで待ち受け、テレメトリはありません。
-- SSRF 対策、アップロード検証、CSP、CSRF、API キーの暗号化保存。
-- 地図タイルは OpenStreetMap を開いた時のみ読み込みます。
-- 公開情報のみを対象とし、不正アクセスや監視行為を目的としません。
+## 明示的な制限
 
-## ドキュメント
+- 公開ソースは利用不能・制限・不完全な場合があります。実際の状態が UI に表示されます。
+- 別名・写真・共有インフラの一致は身元を確認しません。検証は人間が行います。
+- IP ジオロケーションは概算であり、人物の物理的位置ではありません。
+- ヒューリスティックな信頼度は較正確率ではありません。
+- ライブ TAXII/MISP、実 OCR、各 OS のパッケージ済みバイナリは本環境では `NOT_VERIFIED` です。
+- `pip-audit` は実際に実行して記録した場合のみ PASS と記載します。
 
-[INSTALLATION](INSTALLATION.md) · [ARCHITECTURE](ARCHITECTURE.md) · [SECURITY](SECURITY.md) · [USER_GUIDE](USER_GUIDE.md) · [SOURCE_CATALOG](SOURCE_CATALOG.md) · [CHANGELOG](CHANGELOG.md)
+## ライセンス
 
-## 帰属
-
-[letox4/OsintHunter](https://github.com/letox4/OsintHunter)（MIT）の独立したリブランド／アーキテクチャ進化版です。元の著作権とライセンスは [LICENSE](LICENSE) に保持されています。
-
-<sub>MIT © 2026 letox4 and OsintFsocietyHunter contributors</sub>
+[LICENSE](LICENSE) を参照してください。公開データと正当な権限の範囲でのみ使用してください。
