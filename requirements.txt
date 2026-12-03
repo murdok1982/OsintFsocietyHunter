@@ -9,3 +9,4 @@ pypdf>=5.0
 olefile>=0.47
 keyring>=25.0
 networkx>=3.2
+cryptography>=42.0

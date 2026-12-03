@@ -8,7 +8,7 @@ from PyInstaller.utils.hooks import collect_submodules, copy_metadata
 ROOT = os.path.abspath(".")
 
 hiddenimports = []
-for package in ("uvicorn", "dns", "phonenumbers", "pypdf", "keyring", "app", "networkx"):
+for package in ("uvicorn", "dns", "phonenumbers", "pypdf", "keyring", "app", "networkx", "cryptography"):
     try:
         hiddenimports += collect_submodules(package)
     except Exception:

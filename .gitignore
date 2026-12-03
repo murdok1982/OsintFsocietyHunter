@@ -11,3 +11,6 @@ __pycache__/
 htmlcov/
 diagnostics.json
 OsintHunter_Design_Assets/
+keys/
+*.pem
+*.key
