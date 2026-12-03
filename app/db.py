@@ -8,7 +8,7 @@ import time
 from .config import DATA_DIR
 from .models import display_label, entity_id, normalize
 
-CURRENT_SCHEMA_VERSION = 3
+CURRENT_SCHEMA_VERSION = 4
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_version(
@@ -194,6 +194,13 @@ class DB:
             except sqlite3.OperationalError:
                 self.fts_available = False
             ver = 3
+            self.conn.execute("UPDATE schema_version SET version=?", (ver,))
+
+        if ver < 4:
+            from .intel_store import apply_schema_v4
+
+            apply_schema_v4(self.conn)
+            ver = 4
             self.conn.execute("UPDATE schema_version SET version=?", (ver,))
 
         if ver >= 3:
