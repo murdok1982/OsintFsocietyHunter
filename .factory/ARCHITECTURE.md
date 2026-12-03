@@ -207,3 +207,66 @@ Mutaciones: requieren `X-Osint-Token` válido (cookie/meta). Todas las respuesta
 - **ADR-005:** PDF generado con escritor propio (texto, Helvetica, Latin-1) para evitar dependencias pesadas o comerciales; HTML sigue siendo la vía de impresión rica.
 - **ADR-006:** Frontend sin bundler sobre la SPA existente; nueva capa `platform.js` que reutiliza grafo/mapa/cronología y añade dashboard, evidencias, inteligencia, IA, informes y fuentes.
 - **ADR-007:** IA 100% opcional; sin configuración devuelve `503` accionable y el análisis determinista del grafo sigue funcionando.
+
+
+---
+
+## 9. 3.0 — ADVANCED ENGINE ARCHITECTURE
+
+### 9.1 Capas
+
+```text
+UI (web/intel.js, platform.js)
+  └─ /api/v3 (app/api_v3.py, Pydantic estricto)
+       ├─ netgate.py            salida HTTP única (IP fijada + redirects)
+       ├─ source_registry.py    estados + fiabilidad
+       ├─ entity_resolution.py  candidatos + revisión
+       ├─ temporal_intel.py     vigencia + snapshots + replay
+       ├─ graph_intel.py        comunidades/centralidad/caminos
+       ├─ geoint3.py            precisión + reducción
+       ├─ cti.py                IOC/STIX/TLP/MITRE
+       ├─ infra_intel.py        DNS/RDAP/TLS/CT
+       ├─ doc_guard.py          subproceso aislado
+       ├─ custody.py            checkpoints + firmas
+       ├─ reasoning.py          hipótesis + sesgos
+       ├─ agents.py            16 agentes + presupuestos
+       ├─ rag.py               chunks + citas
+       ├─ reporting3.py        21 secciones
+       ├─ privacy.py           gobernanza + borrado
+       └─ evaluation.py        métricas + calibración
+```
+
+### 9.2 Persistencia v4
+
+Tablas añadidas de forma aditiva: `source_runs`, `source_reliability`, `entity_candidates`,
+`temporal_relations`, `graph_snapshots`, `cti_indicators`, `infra_snapshots`,
+`evidence_annotations`, `evidence_checkpoints`, `evidence_signatures`, `evidence_access_log`,
+`hypotheses`, `hypothesis_evidence`, `ai_runs`, `ai_agent_events`, `model_registry`,
+`rag_chunks`, `documents`, `evaluation_runs`, `retention_policies`, `case_access_log`, `audit_events`.
+
+Migración: `CURRENT_SCHEMA_VERSION = 4`, ejecutada en transacción; `CREATE TABLE IF NOT EXISTS`;
+sin `DROP` ni pérdida de datos.
+
+### 9.3 Contratos de confianza
+
+| Concepto | Regla |
+| :--- | :--- |
+| Observado | Hecho registrado con evidencia y fuente |
+| Inferido | Deducción explicada, no confirmada |
+| Hipótesis | Propuesta con apoyo/refutación y lagunas |
+| Verificado | Solo por revisión humana explícita |
+| Confianza | Heurística etiquetada; calibración solo si el laboratorio la mide |
+| Firma | Ed25519 preferente; HMAC etiquetado como degradado |
+
+### 9.4 Aislamiento y límites
+
+- `NetGateway`: 80/443 por defecto, 4 MB por respuesta, rate limit por host.
+- Grafos: 20 000 nodos / 60 000 aristas, muestreo de betweenness.
+- Documentos: 40 MB, 25 s de worker, 768–900 MB de RAM, 2 000 entradas ZIP.
+- IA: presupuesto por agente (2 000–3 000 tokens) y timeout declarado.
+
+### 9.5 Despliegue
+
+Sin servicios externos obligatorios. PyInstaller incluye `web/`, `app/resources`, dependencias
+opcionales y `cryptography` si está instalada. La base de datos y las claves viven en `DATA_DIR`,
+separadas del bundle.
