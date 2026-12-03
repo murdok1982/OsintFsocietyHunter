@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from . import __version__
 from .ai import AIResponseError, AIUnavailable, ai_status, analyze as ai_analyze
+from .api_v3 import router as api_v3_router
 from .analysis import score_identities
 from .cache import dns_cache, http_cache
 from .config import APP_MOTTO, APP_NAME, APP_TAGLINE, DATA_DIR, WEB_DIR, settings
@@ -70,6 +71,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title=f"{APP_NAME} — {APP_TAGLINE}", version=__version__, lifespan=lifespan)
+app.include_router(api_v3_router)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"], www_redirect=False)
 
 
