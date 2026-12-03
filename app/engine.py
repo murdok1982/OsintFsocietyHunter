@@ -12,6 +12,7 @@ from .db import db
 from .evidence import record_entity_finding
 from .metrics import metrics
 from .models import AUTO_PIVOT_TYPES
+from .netgate import build_client
 from .modules import REGISTRY, Module, Skip
 from .resilience import breakers
 from .security import safe_get as secure_get
@@ -24,12 +25,12 @@ USER_AGENT = (
 
 
 def make_client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(
-        timeout=httpx.Timeout(20.0, connect=10.0),
-        follow_redirects=True,
-        headers={"User-Agent": USER_AGENT, "Accept-Language": "es-ES,es;q=0.9,en;q=0.8"},
-        limits=httpx.Limits(max_connections=80, max_keepalive_connections=40),
-    )
+    """Cliente único gobernado por el Network Security Gateway.
+
+    No sigue redirects automáticamente: cada salto se revalida contra la política
+    de salida y la conexión se fija a la IP aprobada.
+    """
+    return build_client()
 
 
 class Job:

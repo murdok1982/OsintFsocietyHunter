@@ -256,7 +256,7 @@ def validate_upload(
     allowed = {
         "image": {"png", "jpeg", "gif", "bmp", "tiff_le", "tiff_be", "webp"},
         "pdf": {"pdf"},
-        "document": {"pdf", "zip", "ole"},
+        "document": {"pdf", "zip", "ole", "unknown"},
         "any": {"png", "jpeg", "gif", "bmp", "tiff_le", "tiff_be", "webp", "pdf", "zip", "ole", "unknown"},
     }[kind]
     if detected not in allowed:
