@@ -51,6 +51,16 @@
     <button type="button" class="rail-item rail-preset" data-preset="person" title="SOCMINT / personas"><span class="ico" aria-hidden="true">☰</span><span class="lbl">Social</span></button>
     <button type="button" class="rail-item rail-preset" data-preset="hash" title="Threat intelligence"><span class="ico" aria-hidden="true">⚠</span><span class="lbl">Threat</span></button>
     <button type="button" class="rail-item" data-action="upload" title="Análisis documental"><span class="ico" aria-hidden="true">▩</span><span class="lbl">Documentos</span></button>
+    <div class="rail-group">Workbenches 3.0</div>
+    <button type="button" class="rail-item rail-intel" data-intel="sources" title="Fiabilidad y estado real de fuentes"><span class="ico" aria-hidden="true">≋</span><span class="lbl">Fiabilidad</span></button>
+    <button type="button" class="rail-item rail-intel" data-intel="entities" title="Resolución de entidades y homónimos"><span class="ico" aria-hidden="true">⊜</span><span class="lbl">Identidad</span></button>
+    <button type="button" class="rail-item rail-intel" data-intel="temporal" title="Grafo temporal y replay"><span class="ico" aria-hidden="true">◷</span><span class="lbl">Replay</span></button>
+    <button type="button" class="rail-item rail-intel" data-intel="cti" title="CTI: STIX, IOC, TLP, MITRE"><span class="ico" aria-hidden="true">⚠</span><span class="lbl">CTI</span></button>
+    <button type="button" class="rail-item rail-intel" data-intel="custody" title="Cadena de custodia y checkpoints"><span class="ico" aria-hidden="true">⛓</span><span class="lbl">Custodia</span></button>
+    <button type="button" class="rail-item rail-intel" data-intel="hypotheses" title="Hipótesis y contradicciones"><span class="ico" aria-hidden="true">◇</span><span class="lbl">Hipótesis</span></button>
+    <button type="button" class="rail-item rail-intel" data-intel="agents" title="Monitor de agentes locales"><span class="ico" aria-hidden="true">◎</span><span class="lbl">Agentes</span></button>
+    <button type="button" class="rail-item rail-intel" data-intel="privacy" title="Gobernanza y privacidad"><span class="ico" aria-hidden="true">⚖</span><span class="lbl">Privacidad</span></button>
+    <button type="button" class="rail-item rail-intel" data-intel="evaluation" title="Laboratorio de evaluación"><span class="ico" aria-hidden="true">≡</span><span class="lbl">Evaluación</span></button>
     <div class="rail-group">Sistema</div>
     <button type="button" class="rail-item" data-view="sources" title="Source manager"><span class="ico" aria-hidden="true">▦</span><span class="lbl">Fuentes</span></button>
     <button type="button" class="rail-item" data-action="settings" title="Ajustes y claves"><span class="ico" aria-hidden="true">⚙</span><span class="lbl">Ajustes</span></button>
@@ -337,6 +347,41 @@
         <div id="srcGrid" class="adapter-grid hidden"></div>
       </div>
     </div>
+
+    <div id="intel3View" class="view platform-view hidden" data-notr>
+      <div class="platform-scroll">
+        <header class="view-head">
+          <div>
+            <p class="eyebrow">COMMAND CENTER 3.0</p>
+            <h1 id="intel3Title">Workbench de inteligencia</h1>
+            <p class="view-sub" id="intel3Sub">Motores avanzados sobre el caso abierto. Toda conclusión es trazable a evidencia y revisable por un analista.</p>
+          </div>
+          <div class="view-actions">
+            <button type="button" class="ghost small" id="intel3Refresh">Actualizar</button>
+          </div>
+        </header>
+        <nav class="workbench-tabs" id="intel3Tabs" aria-label="Workbenches 3.0">
+          <button type="button" data-intel="sources">Fuentes</button>
+          <button type="button" data-intel="entities">Entidades</button>
+          <button type="button" data-intel="temporal">Tiempo</button>
+          <button type="button" data-intel="graph">Grafo</button>
+          <button type="button" data-intel="geoint">GeoINT</button>
+          <button type="button" data-intel="cti">CTI</button>
+          <button type="button" data-intel="custody">Custodia</button>
+          <button type="button" data-intel="hypotheses">Hipótesis</button>
+          <button type="button" data-intel="agents">Agentes</button>
+          <button type="button" data-intel="privacy">Privacidad</button>
+          <button type="button" data-intel="evaluation">Evaluación</button>
+          <button type="button" data-intel="reports">Informe 3.0</button>
+        </nav>
+        <div id="intel3Error" class="error-banner hidden" role="alert"></div>
+        <div id="intel3Skeleton" class="skeleton-grid hidden" aria-hidden="true">
+          <div class="sk-card"></div><div class="sk-card"></div><div class="sk-panel"></div>
+        </div>
+        <div id="intel3Body" class="intel3-body"></div>
+        <p class="policy-note">EVIDENCE FIRST · PRIVACY FIRST · LOCAL FIRST · EXPLAINABLE INTELLIGENCE. Ningún motor confirma identidades ni ejecuta acciones externas sin intervención humana.</p>
+      </div>
+    </div>
   </section>
 
   <aside class="right" id="details">
@@ -474,5 +519,6 @@
 <script src="i18n-en.js"></script>
 <script src="app.js"></script>
 <script src="platform.js"></script>
+<script src="intel.js"></script>
 </body>
 </html>
