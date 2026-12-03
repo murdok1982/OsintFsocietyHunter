@@ -156,3 +156,29 @@ Every relation carries method, confidence, explanation, sources, evidence and ve
 - **ADR-005:** Own PDF writer to avoid heavy/commercial dependencies; HTML remains the rich print path.
 - **ADR-006:** Layer `platform.js` over the existing SPA instead of a risky full rewrite.
 - **ADR-007:** AI optional with a 503 when unconfigured; deterministic analysis always available.
+
+
+---
+
+## 3.0 architecture update
+
+The 3.0 release adds 18 engine modules while preserving the existing FastAPI + SQLite + vanilla JS stack.
+All outbound HTTP is routed through `app/netgate.py` (pinned-IP transport). Persistence is extended with an
+additive schema v4 (`app/intel_store.py`), and new contracts are exposed under `/api/v3` (`app/api_v3.py`).
+
+```text
+Browser → FastAPI (main.py, api_v3.py) → engines → SQLite v4
+                                  ↘ NetGateway (sole egress) → public sources
+```
+
+Key invariants:
+
+1. **Evidence first:** observations, inferences, hypotheses and verified facts are separate states.
+2. **No automatic identity confirmation:** alias/photo/infrastructure matches are candidates only.
+3. **Explainability:** every relation, score and hypothesis carries a rationale and evidence references.
+4. **Privacy first:** purpose/retention per case, redaction, precision reduction, verified deletion.
+5. **Local first:** no mandatory cloud, no telemetry, deterministic behavior without AI.
+6. **Security by design:** single egress policy, isolated parsers, CSRF, CSP, local signing keys.
+
+Detailed engine specifications live in `specs/013-…`–`specs/028-…`. The audited AS-IS/TO-BE analysis is in
+`.factory/ARCHITECTURE_GAP_ANALYSIS.md`.
