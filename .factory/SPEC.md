@@ -1,8 +1,8 @@
 # PROJECT SPECIFICATION (SINGLE SOURCE OF TRUTH)
 
 - **Project Name:** OsintFsocietyHunter — Advanced Intelligence Platform
-- **Version:** 2.0.0
-- **Status:** `VERIFIED`
+- **Version:** 3.0.0
+- **Status:** `VERIFIED (3.0.0)`
 - **Target Stack:** Python 3.11+ · FastAPI · SQLite (WAL, FTS5) · httpx/AsyncIO · vanilla ES2020 frontend · Cytoscape.js · Leaflet · NetworkX (correlation)
 - **Last Updated By:** `@architect`
 - **Repository baseline:** `letox4/OsintHunter` v1.1 (FastAPI + SQLite + vanilla JS desktop OSINT app, 49 modules)
@@ -54,7 +54,7 @@ Aplicación local mono-usuario con perímetro de confianza en `127.0.0.1`; no ha
 - **REQ-01:** El motor debe persistir jobs y eventos en SQLite, sobrevivir reinicios, permitir cancelación y reanudación segura.
   - [x] **AC-01:** Dado el servidor arrancado, cuando se consulta `GET /api/health`, entonces responde `200` con estado de DB, versión de esquema y motores.
     - *Verification Test:* `tests/test_platform.py::test_health_and_meta`
-  - [x] **AC-02:** Dada una DB vacía, cuando arranca la app, entonces la migración crea tablas `evidence`, `jobs`, `job_events`, `evidence_fts` y versión `3`.
+  - [x] **AC-02:** Dada una DB vacía, cuando arranca la app, entonces la migración crea tablas `evidence`, `jobs`, `job_events`, `evidence_fts` y versión de esquema `>= 3` (actual `4`).
     - *Verification Test:* `tests/test_platform.py::test_migrations_create_platform_tables`
   - [x] **AC-03:** Dado un caso y una entidad, cuando se crean y consultan, entonces persisten con grafo y relaciones coherentes.
     - *Verification Test:* `tests/test_platform.py::test_case_entity_graph_roundtrip`
@@ -180,3 +180,89 @@ Aplicación local mono-usuario con perímetro de confianza en `127.0.0.1`; no ha
 | PDF no disponible | Fallo del generador | `500` controlado con request ID, sin stack trace | `500` |
 | DB bloqueada | Escritura concurrente | WAL + reintento acotado | `503` |
 | Job interrumpido | Reinicio del proceso | Marcado `interrupted`; reanudable si payload válido | `409/200` |
+
+---
+
+## 6. 3.0 — ADVANCED INTELLIGENCE ENGINES (SPEC 013–028)
+
+> Cada motor se especifica en `specs/0XX-*` con proposal, requirements, design, acceptance-criteria,
+> tasks y test-plan. Los criterios siguientes tienen verificación ejecutable.
+
+### Feature 11: Network Security Gateway
+- **REQ-11:** Toda salida HTTP pasa por una única política con IP fijada y redirects revalidados.
+  - [x] **AC-31:** Loopback, privadas, link-local, metadata, IPv6 privada, `file://` y puertos no permitidos se bloquean.
+    - *Verification Test:* `tests/test_security_gateway.py::test_validate_blocks_dangerous_targets`
+  - [x] **AC-32:** DNS rebinding y redirect a destino privado se bloquean antes del connect.
+    - *Verification Test:* `tests/test_security_gateway.py::test_validate_blocks_dns_rebinding`, `::test_redirect_to_private_is_blocked_before_connect`
+
+### Feature 12: Source Intelligence
+- **REQ-12:** El estado del adaptador se deriva de ejecuciones y configuración, no de su existencia.
+  - [x] **AC-33:** El catálogo devuelve 49 adaptadores con estado normalizado y motivo.
+    - *Verification Test:* `tests/test_source_registry.py::test_catalog_has_all_adapters_with_real_states`
+  - [x] **AC-34:** El Source Reliability Score explica pesos, excluye datos ausentes y no usa popularidad.
+    - *Verification Test:* `tests/test_source_registry.py::test_reliability_score_explained_not_popularity`
+
+### Feature 13: Evidence Custody
+- **REQ-13:** La integridad del conjunto es verificable y la evidencia original es inmutable.
+  - [x] **AC-35:** Checkpoints encadenados y firmados verifican root, firma y enlace.
+    - *Verification Test:* `tests/test_custody.py::test_checkpoint_chain_and_signature`
+  - [x] **AC-36:** Alterar el contenido se detecta y las anotaciones no mutan el original.
+    - *Verification Test:* `tests/test_custody.py::test_tamper_detected`, `::test_annotations_do_not_mutate_original`
+
+### Feature 14: Entity Resolution
+- **REQ-14:** Ninguna identidad se confirma por alias, foto o infraestructura.
+  - [x] **AC-37:** Los homónimos se marcan y la confirmación exige revisión humana.
+    - *Verification Test:* `tests/test_entity_resolution.py`
+  - [x] **AC-38:** Los candidatos persisten con features y explicación.
+    - *Verification Test:* `tests/test_api_v3.py::test_case_endpoints_roundtrip`
+
+### Feature 15: Temporal & Graph Intelligence
+- **REQ-15:** Las relaciones tienen vigencia y el grafo advierte de relaciones débiles.
+  - [x] **AC-39:** Replay y diff de snapshots reconstruyen el estado sin presentar estimaciones como hechos.
+    - *Verification Test:* `tests/test_temporal_intel.py::test_snapshot_diff_and_replay`
+  - [x] **AC-40:** Caminos, comunidades y grafo temporal respetan topes y explicabilidad.
+    - *Verification Test:* `tests/test_graph_intel.py`
+
+### Feature 16: CTI
+- **REQ-16:** IOCs interoperables con STIX 2.1, TLP y ciclo de vida.
+  - [x] **AC-41:** Roundtrip STIX 2.1 conserva valor y TLP; bundles inválidos se rechazan.
+    - *Verification Test:* `tests/test_cti.py::test_stix_roundtrip`
+  - [x] **AC-42:** MISP/TAXII en vivo quedan `NOT_CONFIGURED` sin credenciales, nunca simulados.
+    - *Verification Test:* `tests/test_cti.py::test_upsert_and_lifecycle`
+
+### Feature 17: GEOINT
+- **REQ-17:** Cada punto declara precisión y admite reducción/seudonimización.
+  - [x] **AC-43:** La exportación reduce precisión y la IP nunca se presenta como ubicación exacta.
+    - *Verification Test:* `tests/test_geoint3.py`
+  - [x] **AC-44:** La comparación usa tolerancia declarada y no prueba co-presencia.
+    - *Verification Test:* `tests/test_geoint3.py::test_compare_locations_is_tolerant_not_conclusive`
+
+### Feature 18: Local AI, RAG & Documents
+- **REQ-18:** IA opcional, con presupuestos, citas verificables y contenido externo como dato.
+  - [x] **AC-45:** 16 agentes declaran presupuesto y prohibiciones; sin IA hay salida determinista.
+    - *Verification Test:* `tests/test_agents.py`
+  - [x] **AC-46:** El RAG devuelve solo evidencia del caso y rechaza citas inventadas.
+    - *Verification Test:* `tests/test_rag.py`
+  - [x] **AC-47:** Documentos se procesan en subproceso y se rechazan ejecutables, macros, ZIP bombs y XXE.
+    - *Verification Test:* `tests/test_doc_guard.py`
+
+### Feature 19: Reporting, Privacy & Evaluation
+- **REQ-19:** Informe de 21 secciones, gobernanza de datos y evaluación reproducible.
+  - [x] **AC-48:** El informe 3.0 contiene 21 secciones y cinco formatos válidos con escapado.
+    - *Verification Test:* `tests/test_reporting3.py`
+  - [x] **AC-49:** La política de privacidad, redacción y borrado verificable funcionan.
+    - *Verification Test:* `tests/test_privacy.py`
+  - [x] **AC-50:** Métricas P/R/F1/FPR/FNR/Brier/ECE se calculan y persisten.
+    - *Verification Test:* `tests/test_evaluation.py`
+
+### Feature 20: Command Center UI
+- **REQ-20:** Workbenches 3.0 con datos reales, estados y accesibilidad.
+  - [x] **AC-51:** El Command Center declara 12 workbenches con loading/empty/error y `aria-current`.
+    - *Verification Test:* `tests/test_frontend_intel3.py`
+
+### Feature 21: Release 3.0
+- **REQ-21:** Versión, migración y suite verificadas.
+  - [x] **AC-52:** `GET /api/v3/health` reporta 3.0.0, esquema 4 y 18 motores.
+    - *Verification Test:* `tests/test_api_v3.py::test_health_v3`
+  - [x] **AC-53:** `python -m compileall app && pytest -q` pasa completo.
+    - *Verification Test:* ejecución registrada en `SECURITY_AUDIT.md`
