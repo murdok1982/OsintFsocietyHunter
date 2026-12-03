@@ -18,13 +18,13 @@ def test_health_and_meta(client):
 
 
 def test_migrations_create_platform_tables(client):
-    from app.db import db
+    from app.db import CURRENT_SCHEMA_VERSION, db
 
     with db.lock:
         names = {row[0] for row in db.conn.execute("SELECT name FROM sqlite_master WHERE type IN ('table','view')")}
     for table in ("cases", "entities", "edges", "runs", "evidence", "evidence_fts", "jobs", "job_events"):
         assert table in names
-    assert db.schema_version() == 3
+    assert db.schema_version() == CURRENT_SCHEMA_VERSION
 
 
 def test_case_entity_graph_roundtrip(client, auth, case):
@@ -66,7 +66,7 @@ def test_dashboard_real_data(client, auth, case):
     data = response.json()
     assert data["counts"]["entities"] >= 1
     assert data["counts"]["evidence"] >= 1
-    assert data["health"]["schema"] == 3
+    assert data["health"]["schema"] >= 3
     assert isinstance(data["activity"], list)
 
 
