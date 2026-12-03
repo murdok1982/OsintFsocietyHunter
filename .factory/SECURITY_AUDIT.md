@@ -2,7 +2,7 @@
 
 - **Audit Status:** `PASS (0 CRITICAL / 0 HIGH)`
 - **Auditor Agent:** `@redteam-auditor`
-- **Target Commit / Iteration:** `feat/advanced-intelligence-platform` · v2.0.0 · 42 tests
+- **Target Commit / Iteration:** `feat/advanced-intelligence-platform` · v3.0.0 · 156 tests
 - **Summary Counts:**
   - `CRITICAL`: 0
   - `HIGH`: 0
@@ -115,3 +115,57 @@
 - **All `CRITICAL` findings resolved & verified:** `YES`
 - **All `HIGH` findings resolved & verified:** `YES`
 - **Ready for Production Delivery:** `APPROVED`
+
+
+---
+
+## 6. 3.0 AUDIT — ADVANCED ENGINES
+
+### 6.1 Alcance revisado
+- `app/netgate.py`: gateway único, conexión a IP aprobada, SNI correcto, redirects revalidados, límites.
+- `app/custody.py`: manifiestos, checkpoints, firmas, claves fuera de la DB, anotaciones append-only.
+- `app/doc_guard.py` + `app/doc_worker.py`: subproceso, `RLIMIT_CPU/AS/FSIZE/NOFILE`, ZIP bomb, XXE, macros, ejecutables.
+- `app/agents.py` + `app/rag.py`: anti-inyección, presupuestos, citas existentes, contenido externo como dato.
+- `app/privacy.py`: finalidad, retención, redacción, minimización, borrado verificado, auditoría.
+- `app/api_v3.py`: validación Pydantic, CSRF global, `case_id` verificado, errores sin stack trace.
+
+### 6.2 Hallazgos 3.0
+
+| ID | Severidad | Hallazgo | Estado | Evidencia |
+| :--- | :--- | :--- | :--- | :--- |
+| SEC-013 | HIGH | Rutas `httpx` directas con redirects automáticos eludían SSRF | **FIXED** | `tests/test_security_gateway.py` |
+| SEC-014 | HIGH | Sin sellado criptográfico del conjunto de evidencias | **FIXED** | `tests/test_custody.py` |
+| SEC-015 | HIGH | Confirmación de identidad por similitud débil | **FIXED** (revisión humana obligatoria) | `tests/test_entity_resolution.py` |
+| SEC-016 | MEDIUM | Parser documental en proceso principal | **FIXED** (subproceso + límites) | `tests/test_doc_guard.py` |
+| SEC-017 | MEDIUM | Importación podía disparar red sin confirmación | **FIXED** (`allow_network=true` explícito) | `tests/test_api_v3.py` |
+| SEC-018 | MEDIUM | Sin retención ni borrado verificable | **FIXED** | `tests/test_privacy.py` |
+| SEC-019 | MEDIUM | IA sin presupuesto ni eventos | **FIXED** | `tests/test_agents.py` |
+| SEC-020 | LOW | CSP `connect-src 'self'` ya existente; se mantiene | **ACCEPTED** | middleware |
+| SEC-021 | LOW | Sin rate limit propio del gateway por host antes de 3.0 | **FIXED** | `tests/test_security_gateway.py::test_rate_limit_per_host` |
+
+### 6.3 Verificación ejecutada
+
+```bash
+python -m compileall app     # OK
+pytest -q                    # 156 passed
+```
+
+- No se ejecutó `pip-audit` si el binario no está instalado en el entorno; no se declara PASS sin salida real.
+- No se realizaron peticiones externas reales durante la suite.
+- No se probó empaquetado Windows/macOS en esta máquina; queda documentado como verificación de release por SO.
+
+### 6.4 Riesgos residuales
+
+| ID | Riesgo | Estado |
+| :--- | :--- | :--- |
+| RES-05 | Contenido público malicioso con instrucciones | Mitigado: cuarentena y neutralización; riesgo residual aceptado |
+| RES-06 | HMAC si falta `cryptography` | Etiquetado degradado; no se presenta como no-repudio |
+| RES-07 | APIs de terceros con límites cambiantes | Catálogo muestra estado real; no se simula |
+| RES-08 | Alucinación de modelo local | Validación de esquema + citas existentes + confianza etiquetada |
+
+### 6.5 Veredicto
+
+**0 CRITICAL / 0 HIGH abiertos.** Los motores 3.0 mantienen la política local-first y no añaden
+telemetría, servicios cloud obligatorios ni acciones externas autónomas.
+
+**Ready for Production Delivery: APPROVED (local-first, mono-usuario, fuentes públicas/autonorizadas).**
