@@ -8,9 +8,10 @@ def test_frontend_contract(client):
     html = client.get("/").text
     for asset in ("platform.css", "platform.js", "logo.svg"):
         assert asset in html
-    for view in ("dashboardView", "evidenceView", "intelligenceView", "aiView", "reportsView", "sourcesView"):
+    for view in ("dashboardView", "evidenceView", "intelligenceView", "aiView", "reportsView", "sourcesView", "intel3View"):
         assert f'id="{view}"' in html
-    for nav in ("Panel", "Evidencias", "Correlación", "IA local", "Informes", "Fuentes"):
+    for nav in ("Panel", "Evidencias", "Correlación", "IA local", "Informes", "Fuentes",
+                "Fiabilidad", "Identidad", "Custodia", "Hipótesis", "Agentes", "Privacidad", "Evaluación"):
         assert nav in html
     assert "OsintFsocietyHunter" in html
     assert 'meta name="osint-token"' in html
