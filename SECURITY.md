@@ -8,8 +8,9 @@ public sources, user-supplied URLs and files, and optional local/remote AI.
 
 | Version | Supported |
 |---|---|
-| 2.x | Yes |
-| 1.x | Security fixes only on request |
+| 3.x | Yes |
+| 2.x | Security fixes only on request |
+| 1.x | Unsupported |
 
 ## Reporting a vulnerability
 
@@ -82,3 +83,35 @@ python -m compileall app
 ```
 
 See `.factory/SECURITY_AUDIT.md` for the current adversarial audit, findings and remediation proof.
+
+
+## 3.0 security architecture
+
+- **Single egress gateway** (`app/netgate.py`): scheme/host/port validation, resolution of all addresses,
+  connection pinned to an approved IP, TLS SNI preserved, manual redirect revalidation, 4 MB response cap,
+  per-host rate limit. All modules use the governed httpx transport.
+- **Evidence custody** (`app/custody.py`): canonical manifests, chained checkpoints, Ed25519 signatures
+  (HMAC-SHA256 fallback), signing keys outside SQLite with `0600` permissions, append-only annotations.
+  A hash alone is not presented as proof of authenticity.
+- **Document isolation** (`app/doc_guard.py`, `app/doc_worker.py`): separate process, POSIX rlimits,
+  25 s timeout, ZIP-bomb/XXE/macro/executable rejection, no active content execution.
+- **AI safety** (`app/agents.py`, `app/rag.py`, `app/ai.py`): untrusted content quarantine, injection
+  neutralization and logging, token/time budgets, schema validation, citation existence checks, no external
+  actions, no secret access, no evidence mutation.
+- **Privacy** (`app/privacy.py`): per-case purpose/legal basis/retention, deterministic PII redaction,
+  minimization, verified deletion and access logs.
+- **Local perimeter**: loopback bind, Host validation, CSRF token on mutations, CSP, `X-Frame-Options: DENY`,
+  no-store API cache, rate limiting.
+
+### Verified controls
+
+```bash
+pytest tests/test_security.py tests/test_security_gateway.py tests/test_custody.py        tests/test_doc_guard.py tests/test_privacy.py tests/test_agents.py
+```
+
+### Residual risks
+
+- Public content may contain malicious instructions: it is treated as data, never as instructions.
+- HMAC fallback provides integrity but not non-repudiation.
+- Third-party APIs change limits and terms; the source catalog exposes their real state.
+- Local models can hallucinate; outputs are schema-checked and citations must exist.
