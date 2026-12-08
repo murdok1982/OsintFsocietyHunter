@@ -1,3 +1,11 @@
+<!-- MRDK-README-NOTICE -->
+> **MuRDoK · Aviso comercial** — Licencia detectada: **MIT**.  
+> Para licencias comerciales, soporte, despliegue privado o autorización: **gustavolobatoclara@gmail.com** · **+34 744 641 369**.  
+> Fork: la licencia y los derechos del upstream prevalecen; MuRDoK solo licencia sus aportaciones originales.  
+> Este aviso no sustituye la licencia del repositorio ni los derechos de terceros.
+
+---
+
 # OsintFsocietyHunter 3.0
 
 **Advanced Intelligence & Evidence Platform** — a local-first OSINT / SOCMINT / GEOINT / CTI investigation
